@@ -1,0 +1,70 @@
+uid=1001(agent-admin) gid=1003(agent-admin) groups=1003(agent-admin),1001(agent-common),1002(agent-core)
+[OK] Admin may execute, and cannot edit, the developer-owned monitor.
+uid=1001(agent-admin) gid=1003(agent-admin) groups=1003(agent-admin),1001(agent-common),1002(agent-core)
+uid=1002(agent-dev) gid=1004(agent-dev) groups=1004(agent-dev),1001(agent-common),1002(agent-core)
+uid=1003(agent-test) gid=1005(agent-test) groups=1005(agent-test),1001(agent-common)
+710 drwx--x--- agent-admin:agent-admin /home/agent-admin
+750 drwxr-x--- root:agent-common /home/agent-admin/agent-app
+2770 drwxrws--- root:agent-common /home/agent-admin/agent-app/upload_files
+2770 drwxrws--- root:agent-core /home/agent-admin/agent-app/api_keys
+660 -rw-rw---- root:agent-core /home/agent-admin/agent-app/api_keys/t_secret.key
+2770 drwxrws--- root:agent-core /var/log/agent-app
+750 drwxr-x--- root:agent-core /home/agent-admin/agent-app/bin
+750 -rwxr-x--- agent-dev:agent-core /home/agent-admin/agent-app/bin/monitor.sh
+2770 drwxrws--- root:agent-core /var/log/monitor/agent-app/archive
+# file: /home/agent-admin
+# owner: agent-admin
+# group: agent-admin
+user::rwx
+group::---
+group:agent-common:--x
+mask::--x
+other::---
+
+# file: /home/agent-admin/agent-app/upload_files
+# owner: root
+# group: agent-common
+# flags: -s-
+user::rwx
+group::rwx
+other::---
+default:user::rwx
+default:group::rwx
+default:mask::rwx
+default:other::---
+
+# file: /home/agent-admin/agent-app/api_keys
+# owner: root
+# group: agent-core
+# flags: -s-
+user::rwx
+group::rwx
+other::---
+default:user::rwx
+default:group::rwx
+default:mask::rwx
+default:other::---
+
+# file: /var/log/agent-app
+# owner: root
+# group: agent-core
+# flags: -s-
+user::rwx
+group::rwx
+other::---
+default:user::rwx
+default:group::rwx
+default:mask::rwx
+default:other::---
+
+# file: /var/log/monitor/agent-app/archive
+# owner: root
+# group: agent-core
+# flags: -s-
+user::rwx
+group::rwx
+other::---
+default:user::rwx
+default:group::rwx
+default:mask::rwx
+default:other::---

@@ -1,0 +1,45 @@
+[Wrong port with the original app process still running]
+====== SYSTEM MONITOR RESULT ======
+
+[HEALTH CHECK]
+Process agent-app-linux-x86 [OK] (candidate PIDs: 2658 2660)
+[FAIL] No TCP 15035 listener owned by the app.
+Monitor exit: 1
+[OK] No healthy log line on port failure.
+
+[10 MiB rotation and ten-file cap in a temporary directory]
+[OK] 10 log files, newest rotation 10485760 bytes, active 64 bytes.
+
+[Strict disk threshold with a temporary df fixture]
+DISK Used  : 80%
+DISK Used  : 81%
+[WARNING] DISK_USED threshold exceeded (81% > 80%)
+[OK] At 80% no disk warning, at 81% the monitor warns and appends.
+
+[Report interval and parse accuracy in a temporary directory]
+[WARNING] Skipped malformed records: 1
+====== STATISTICS REPORT ======
+[CPU]
+Average : 20.00%
+Maximum : 30.00% at 2026-02-25 10:01:00
+Minimum : 10.00% at 2026-02-25 10:00:00
+[MEM]
+Average : 3.00%
+Maximum : 4.00% at 2026-02-25 10:01:00
+Minimum : 2.00% at 2026-02-25 10:00:00
+[DISK_USED]
+Average : 50.00%
+Maximum : 60.00% at 2026-02-25 10:01:00
+Minimum : 40.00% at 2026-02-25 10:00:00
+Samples: 2
+[ERROR] Invalid timestamp: 2026-02-30 10:00:00
+
+[7-day compression and 30-day deletion in a temporary directory]
+[INFO] Archived: historical.log.1796721899.k4RkFYt7aq.gz
+[INFO] Deleted expired archive: expired.gz
+[INFO] Compressed: 1, deleted: 1
+[OK] Recent file kept, gzip content verified, expired archive removed.
+[INFO] Compressed: 0, deleted: 0
+[WARNING] Missing or inaccessible directory: /tmp/tmp.EiBIEz413J/archive
+[WARNING] Missing or inaccessible directory: /tmp/tmp.EiBIEz413J/archive
+[OK] No-target, permission-denied and missing-directory paths verified.

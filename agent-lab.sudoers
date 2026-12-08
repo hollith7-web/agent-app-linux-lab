@@ -1,0 +1,2 @@
+lab-operator ALL=(root) NOPASSWD: /usr/local/sbin/agent-lab-provision "", /usr/local/sbin/agent-lab-enable-firewall "", /usr/local/sbin/agent-lab-network-evidence ""
+agent-admin ALL=(root) NOPASSWD: /usr/sbin/ufw status

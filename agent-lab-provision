@@ -1,0 +1,94 @@
+#!/bin/bash
+set -euo pipefail
+export PATH=/usr/sbin:/usr/bin:/sbin:/bin LC_ALL=C DEBIAN_FRONTEND=noninteractive
+
+source_dir=/opt/agent-lab-source
+app_home=/home/agent-admin/agent-app
+log_dir=/var/log/agent-app
+archive_base=/var/log/monitor/agent-app
+
+apt-get update
+apt-get install -y --no-install-recommends acl cron ufw openssh-server procps iproute2
+
+for group in agent-common agent-core; do
+    getent group "$group" >/dev/null || groupadd "$group"
+done
+
+for account in agent-admin agent-dev agent-test; do
+    id "$account" >/dev/null 2>&1 || useradd --create-home --shell /bin/bash "$account"
+    # Role accounts are dedicated to this lab. Set precise supplementary groups.
+    if [[ $account == agent-test ]]; then
+        usermod -G agent-common "$account"
+    else
+        usermod -G agent-common,agent-core "$account"
+    fi
+    install -d -m 0700 -o "$account" -g "$account" "/home/$account/.ssh"
+    install -m 0600 -o "$account" -g "$account" "$source_dir/$account.pub" "/home/$account/.ssh/authorized_keys"
+done
+
+chmod 0700 /home/agent-admin
+setfacl -m g:agent-common:--x /home/agent-admin
+
+install -d -m 0750 -o root -g agent-common "$app_home"
+install -d -m 0750 -o root -g agent-core "$app_home/bin"
+install -d -m 2750 -o agent-admin -g agent-core "$app_home/app"
+install -d -m 0755 -o root -g root /var/log/monitor
+install -d -m 0750 -o root -g agent-core "$archive_base"
+
+for path in "$app_home/upload_files" "$app_home/api_keys" "$log_dir" "$archive_base/archive"; do
+    group=agent-core
+    [[ $path != "$app_home/upload_files" ]] || group=agent-common
+    install -d -m 2770 -o root -g "$group" "$path"
+    setfacl -m d:u::rwx,d:g::rwx,d:m::rwx,d:o::--- "$path"
+done
+
+if [[ ! -e $app_home/api_keys/t_secret.key ]]; then
+    (umask 007; printf '%s\n' agent_api_key_test > "$app_home/api_keys/t_secret.key")
+fi
+chown root:agent-core "$app_home/api_keys/t_secret.key"
+chmod 0660 "$app_home/api_keys/t_secret.key"
+if [[ ! -e $app_home/api_keys/secret.key && ! -L $app_home/api_keys/secret.key ]]; then
+    ln -s -- t_secret.key "$app_home/api_keys/secret.key"
+fi
+if [[ ! $app_home/api_keys/t_secret.key -ef $app_home/api_keys/secret.key ]]; then
+    printf 'The provided app needs secret.key to refer to t_secret.key.\n' >&2
+    exit 1
+fi
+
+for script in monitor.sh report.sh retain-logs.sh run-app.sh; do
+    if [[ ! -e $app_home/bin/$script ]]; then
+        install -m 0750 -o agent-dev -g agent-core /dev/null "$app_home/bin/$script"
+    fi
+done
+
+install -o root -g root -m 0644 "$source_dir/agent-app.env" /etc/agent-app.env
+timedatectl set-timezone Asia/Seoul
+systemctl enable --now cron.service
+
+# This provisioning command targets a clean Ubuntu 22.04 lab.
+if systemctl is-active --quiet ssh.socket; then
+    printf 'Active ssh.socket must be migrated before running this Jammy setup.\n' >&2
+    exit 1
+fi
+
+ufw default deny incoming
+ufw default allow outgoing
+ufw default deny routed
+ufw allow 20022/tcp
+ufw allow 15034/tcp
+# Check the complete IPv4/IPv6 user rules before firewall activation.
+mapfile -t ufw_rules < <(ufw show added | grep -E '^ufw ' | sort -u)
+if [[ ${ufw_rules[*]} != 'ufw allow 15034/tcp ufw allow 20022/tcp' ]]; then
+    printf 'Unexpected existing UFW rules. Review them before continuing.\n' >&2
+    printf '%s\n' "${ufw_rules[@]}" >&2
+    exit 1
+fi
+
+ssh_fragment=/etc/ssh/sshd_config.d/00-agent-lab.conf
+install -o root -g root -m 0644 "$source_dir/sshd-agent-lab.conf" "$ssh_fragment"
+if ! sshd -t || [[ $(sshd -T | awk '$1 == "port" {print $2}') != 20022 ]]; then
+    printf 'Check for conflicting OpenSSH settings before reloading.\n' >&2
+    exit 1
+fi
+systemctl reload ssh.service
+printf 'Verify a second SSH session on 20022, then enable UFW from that session.\n'

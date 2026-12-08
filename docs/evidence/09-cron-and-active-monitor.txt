@@ -1,0 +1,31 @@
+[Active UFW, manual monitor]
+====== SYSTEM MONITOR RESULT ======
+
+[HEALTH CHECK]
+Process agent-app-linux-x86 [OK] (candidate PIDs: 2658 2660)
+TCP 15034 LISTEN [OK] (PID: 2660)
+UFW [OK] (active)
+
+[RESOURCE MONITORING]
+CPU Usage : 42.4%
+MEM Usage : 17.3%
+DISK Used  : 18%
+[WARNING] CPU threshold exceeded (42.4% > 20%)
+[WARNING] MEM threshold exceeded (17.3% > 10%)
+
+[INFO] Log appended: /var/log/agent-app/monitor.log
+
+[Cron registration over SSH]
+uid=1001(agent-admin) gid=1003(agent-admin) groups=1003(agent-admin),1001(agent-common),1002(agent-core)
+cron.service: active
+Before registration 2026-12-08 18:18:27 KST: 2 lines
+# BEGIN agent-app tasks
+* * * * * /bin/bash -o pipefail -c '/home/agent-admin/agent-app/bin/monitor.sh 2>&1 | /usr/bin/logger -t agent-app-monitor'
+17 3 * * * /bin/bash -o pipefail -c '/home/agent-admin/agent-app/bin/retain-logs.sh 2>&1 | /usr/bin/logger -t agent-app-retention'
+# END agent-app tasks
+After waiting 2026-12-08 18:19:07 KST: 3 lines
+[OK] Cron appended 1 new line(s) without a manual run during the wait.
+[2026-12-08 18:18:04] PID:2660 CPU:1.5% MEM:9.2% DISK_USED:18%
+[2026-12-08 18:18:26] PID:2660 CPU:42.4% MEM:17.3% DISK_USED:18%
+[2026-12-08 18:19:03] PID:2660 CPU:38.7% MEM:23.9% DISK_USED:18%
+660 agent-admin:agent-core /var/log/agent-app/monitor.log

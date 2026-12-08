@@ -1,0 +1,45 @@
+[SSH login and OS]
+uid=1001(agent-admin) gid=1003(agent-admin) groups=1003(agent-admin),1001(agent-common),1002(agent-core)
+PRETTY_NAME="Ubuntu 22.04.5 LTS"
+NAME="Ubuntu"
+x86_64
+2026-12-08 18:16:50 KST +0900
+Matching Defaults entries for agent-admin on agent-lab:
+    env_reset, mail_badpass, secure_path=/usr/local/sbin\:/usr/local/bin\:/usr/sbin\:/usr/bin\:/sbin\:/bin\:/snap/bin, use_pty
+
+User agent-admin may run the following commands on agent-lab:
+    (root) NOPASSWD: /usr/sbin/ufw status
+[OK] Arbitrary sudo is blocked.
+
+[Application environment]
+AGENT_HOME=/home/agent-admin/agent-app
+AGENT_PORT=15034
+AGENT_UPLOAD_DIR=/home/agent-admin/agent-app/upload_files
+AGENT_KEY_PATH=/home/agent-admin/agent-app/api_keys/t_secret.key
+AGENT_LOG_DIR=/var/log/agent-app
+[OK] Key content and one-line format verified.
+cdbae8c066e734916b7cd25dc9e651818acf63b2e6817125ede5e85a4de0ff5a  /home/agent-admin/agent-app/app/agent-app-linux-x86
+
+[Expected failure before app startup]
+====== SYSTEM MONITOR RESULT ======
+
+[HEALTH CHECK]
+[FAIL] Process is not running: agent-app-linux-x86
+Monitor exit: 1
+[OK] No healthy log line on process failure.
+Script started on 2026-12-08 18:16:51+09:00 [<not executed on terminal>]
+>>> Starting Agent Boot Sequence...
+[1/5] Checking User Account               [OK]
+   ... Running as service user 'agent-admin' (uid=1001)
+[2/5] Verifying Environment Variables     [FAIL]
+   >>> Key Path Mismatch. Expected: /home/agent-admin/agent-app/api_keys
+[3/5] Checking Required Files             [FAIL]
+   >>> Skipped due to previous critical failure.
+[4/5] Checking Port Availability          [FAIL]
+   >>> Skipped due to previous critical failure.
+[5/5] Verifying Log Permission            [FAIL]
+   >>> Skipped due to previous critical failure.
+--------------------------------------------------
+System Boot Failed. Process Terminated.
+
+Script done on 2026-12-08 18:16:53+09:00 [COMMAND_EXIT_CODE="1"]

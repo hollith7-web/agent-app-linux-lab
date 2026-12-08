@@ -1,0 +1,6 @@
+uid=1003(agent-test) gid=1005(agent-test) groups=1005(agent-test),1001(agent-common)
+-rw-rw---- agent-test:agent-common /home/agent-admin/agent-app/upload_files/.peer-check
+[OK] QA denied: /home/agent-admin/agent-app/api_keys/t_secret.key
+[OK] QA denied: /var/log/agent-app/monitor.log
+[OK] QA denied: /home/agent-admin/agent-app/bin/monitor.sh
+[OK] QA cannot use sudo for UFW status.

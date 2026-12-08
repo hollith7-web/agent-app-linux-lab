@@ -1,0 +1,8 @@
+#!/bin/bash
+set -euo pipefail
+
+/usr/sbin/sshd -t
+/usr/sbin/sshd -T | /usr/bin/grep -E '^(port|permitrootlogin|pubkeyauthentication|passwordauthentication|kbdinteractiveauthentication|allowgroups) '
+/usr/bin/ss -tulnp | /usr/bin/grep -E ':(22|20022|15034)[[:space:]]'
+/usr/sbin/ufw status verbose
+/usr/bin/systemctl is-active ssh.service cron.service

@@ -1,0 +1,32 @@
+uid=1001(agent-admin) gid=1003(agent-admin) groups=1003(agent-admin),1001(agent-common),1002(agent-core)
+
+[Live report]
+====== STATISTICS REPORT ======
+[CPU]
+Average : 27.53%
+Maximum : 42.40% at 2026-12-08 18:18:26
+Minimum : 1.50% at 2026-12-08 18:18:04
+[MEM]
+Average : 16.80%
+Maximum : 23.90% at 2026-12-08 18:19:03
+Minimum : 9.20% at 2026-12-08 18:18:04
+[DISK_USED]
+Average : 18.00%
+Maximum : 18.00% at 2026-12-08 18:18:04
+Minimum : 18.00% at 2026-12-08 18:18:04
+Samples: 3
+
+[Live retention]
+[INFO] Compressed: 0, deleted: 0
+
+[Recent cron records]
+[2026-12-08 18:18:04] PID:2660 CPU:1.5% MEM:9.2% DISK_USED:18%
+[2026-12-08 18:18:26] PID:2660 CPU:42.4% MEM:17.3% DISK_USED:18%
+[2026-12-08 18:19:03] PID:2660 CPU:38.7% MEM:23.9% DISK_USED:18%
+
+[Installed hashes]
+d782a733a62f028715c6502309291a9643c965ad13b4d119adb1d24fdc1c62bf  /home/agent-admin/agent-app/bin/monitor.sh
+080f09835d327a678656e159100cc72d1cfa2af5304748e4db2342317c28cc5f  /home/agent-admin/agent-app/bin/report.sh
+4057e775e88a47a34cdb16c83d3aa3cb97bdbb6575a5b204741f38084d5193f7  /home/agent-admin/agent-app/bin/retain-logs.sh
+24cc167c52b776d6c00dce5efc813ea2bd26601e5ca63a15c9e3adcbd9ee6cb4  /home/agent-admin/agent-app/bin/run-app.sh
+Key alias: t_secret.key

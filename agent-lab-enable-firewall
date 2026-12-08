@@ -1,0 +1,5 @@
+#!/bin/bash
+set -euo pipefail
+
+/usr/sbin/ufw --force enable
+/usr/sbin/ufw status verbose

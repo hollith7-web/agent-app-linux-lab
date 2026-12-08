@@ -1,0 +1,8 @@
+* text=auto
+*.sh text eol=lf
+*.env text eol=lf
+*.conf text eol=lf
+*.sudoers text eol=lf
+agent-lab-provision text eol=lf
+agent-lab-enable-firewall text eol=lf
+agent-lab-network-evidence text eol=lf

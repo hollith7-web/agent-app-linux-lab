@@ -1,0 +1,163 @@
+uid=1000(lab-operator) gid=1000(lab-operator) groups=1000(lab-operator)
+Matching Defaults entries for lab-operator on agent-lab:
+    env_reset, mail_badpass, secure_path=/usr/local/sbin\:/usr/local/bin\:/usr/sbin\:/usr/bin\:/sbin\:/bin\:/snap/bin, use_pty
+
+User lab-operator may run the following commands on agent-lab:
+    (root) NOPASSWD: /usr/local/sbin/agent-lab-provision \"\", /usr/local/sbin/agent-lab-enable-firewall \"\", /usr/local/sbin/agent-lab-network-evidence \"\"
+Get:1 http://security.ubuntu.com/ubuntu jammy-security InRelease [129 kB]
+Get:2 http://archive.ubuntu.com/ubuntu jammy InRelease [270 kB]
+Get:3 http://archive.ubuntu.com/ubuntu jammy-updates InRelease [128 kB]
+Get:4 http://archive.ubuntu.com/ubuntu jammy-backports InRelease [127 kB]
+Get:5 http://security.ubuntu.com/ubuntu jammy-security/main amd64 Packages [3817 kB]
+Get:6 http://archive.ubuntu.com/ubuntu jammy/main amd64 Packages [1395 kB]
+Get:7 http://security.ubuntu.com/ubuntu jammy-security/main Translation-en [531 kB]
+Get:8 http://security.ubuntu.com/ubuntu jammy-security/restricted amd64 Packages [6789 kB]
+Get:9 http://security.ubuntu.com/ubuntu jammy-security/restricted Translation-en [1301 kB]
+Get:10 http://security.ubuntu.com/ubuntu jammy-security/universe amd64 Packages [1097 kB]
+Get:11 http://archive.ubuntu.com/ubuntu jammy/main Translation-en [510 kB]
+Get:12 http://archive.ubuntu.com/ubuntu jammy/restricted amd64 Packages [129 kB]
+Get:13 http://security.ubuntu.com/ubuntu jammy-security/universe Translation-en [254 kB]
+Get:14 http://archive.ubuntu.com/ubuntu jammy/restricted Translation-en [18.6 kB]
+Get:15 http://archive.ubuntu.com/ubuntu jammy/universe amd64 Packages [14.1 MB]
+Get:16 http://security.ubuntu.com/ubuntu jammy-security/multiverse amd64 Packages [88.5 kB]
+Get:17 http://security.ubuntu.com/ubuntu jammy-security/multiverse Translation-en [13.9 kB]
+Get:18 http://archive.ubuntu.com/ubuntu jammy/universe Translation-en [5652 kB]
+Get:19 http://archive.ubuntu.com/ubuntu jammy/multiverse amd64 Packages [217 kB]
+Get:20 http://archive.ubuntu.com/ubuntu jammy/multiverse Translation-en [112 kB]
+Get:21 http://archive.ubuntu.com/ubuntu jammy-updates/main amd64 Packages [4083 kB]
+Get:22 http://archive.ubuntu.com/ubuntu jammy-updates/main Translation-en [597 kB]
+Get:23 http://archive.ubuntu.com/ubuntu jammy-updates/restricted amd64 Packages [7045 kB]
+Get:24 http://archive.ubuntu.com/ubuntu jammy-updates/restricted Translation-en [1348 kB]
+Get:25 http://archive.ubuntu.com/ubuntu jammy-updates/universe amd64 Packages [1328 kB]
+Get:26 http://archive.ubuntu.com/ubuntu jammy-updates/universe Translation-en [341 kB]
+Get:27 http://archive.ubuntu.com/ubuntu jammy-updates/multiverse amd64 Packages [86.3 kB]
+Get:28 http://archive.ubuntu.com/ubuntu jammy-updates/multiverse Translation-en [16.4 kB]
+Get:29 http://archive.ubuntu.com/ubuntu jammy-backports/main amd64 Packages [70.2 kB]
+Get:30 http://archive.ubuntu.com/ubuntu jammy-backports/main Translation-en [11.4 kB]
+Get:31 http://archive.ubuntu.com/ubuntu jammy-backports/universe amd64 Packages [30.8 kB]
+Get:32 http://archive.ubuntu.com/ubuntu jammy-backports/universe Translation-en [16.9 kB]
+Fetched 51.6 MB in 50s (1025 kB/s)
+Reading package lists...
+Reading package lists...
+Building dependency tree...
+Reading state information...
+iproute2 is already the newest version (5.15.0-1ubuntu2.2).
+iproute2 set to manually installed.
+openssh-server is already the newest version (1:8.9p1-3ubuntu0.18).
+procps is already the newest version (2:3.3.17-6ubuntu2.1).
+The following additional packages will be installed:
+  iptables libip6tc2 libnetfilter-conntrack3 libnfnetlink0 libnftnl11
+Suggested packages:
+  anacron logrotate checksecurity default-mta | mail-transport-agent firewalld
+  nftables rsyslog
+The following NEW packages will be installed:
+  acl cron iptables libip6tc2 libnetfilter-conntrack3 libnfnetlink0 libnftnl11
+  ufw
+0 upgraded, 8 newly installed, 0 to remove and 28 not upgraded.
+Need to get 876 kB of archives.
+After this operation, 4732 kB of additional disk space will be used.
+Get:1 http://archive.ubuntu.com/ubuntu jammy/main amd64 cron amd64 3.0pl1-137ubuntu3 [73.7 kB]
+Get:2 http://archive.ubuntu.com/ubuntu jammy-updates/main amd64 libip6tc2 amd64 1.8.7-1ubuntu5.2 [20.3 kB]
+Get:3 http://archive.ubuntu.com/ubuntu jammy/main amd64 libnfnetlink0 amd64 1.0.1-3build3 [14.6 kB]
+Get:4 http://archive.ubuntu.com/ubuntu jammy/main amd64 libnetfilter-conntrack3 amd64 1.0.9-1 [45.3 kB]
+Get:5 http://archive.ubuntu.com/ubuntu jammy/main amd64 libnftnl11 amd64 1.2.1-1build1 [65.5 kB]
+Get:6 http://archive.ubuntu.com/ubuntu jammy-updates/main amd64 iptables amd64 1.8.7-1ubuntu5.2 [455 kB]
+Get:7 http://archive.ubuntu.com/ubuntu jammy-updates/main amd64 ufw all 0.36.1-4ubuntu0.1 [162 kB]
+Get:8 http://archive.ubuntu.com/ubuntu jammy/main amd64 acl amd64 2.3.1-1 [38.5 kB]
+debconf: delaying package configuration, since apt-utils is not installed
+Fetched 876 kB in 3s (294 kB/s)
+Selecting previously unselected package cron.
+(Reading database ...
+(Reading database ... 5%
+(Reading database ... 10%
+(Reading database ... 15%
+(Reading database ... 20%
+(Reading database ... 25%
+(Reading database ... 30%
+(Reading database ... 35%
+(Reading database ... 40%
+(Reading database ... 45%
+(Reading database ... 50%
+(Reading database ... 55%
+(Reading database ... 60%
+(Reading database ... 65%
+(Reading database ... 70%
+(Reading database ... 75%
+(Reading database ... 80%
+(Reading database ... 85%
+(Reading database ... 90%
+(Reading database ... 95%
+(Reading database ... 100%
+(Reading database ... 42493 files and directories currently installed.)
+Preparing to unpack .../0-cron_3.0pl1-137ubuntu3_amd64.deb ...
+Unpacking cron (3.0pl1-137ubuntu3) ...
+Selecting previously unselected package libip6tc2:amd64.
+Preparing to unpack .../1-libip6tc2_1.8.7-1ubuntu5.2_amd64.deb ...
+Unpacking libip6tc2:amd64 (1.8.7-1ubuntu5.2) ...
+Selecting previously unselected package libnfnetlink0:amd64.
+Preparing to unpack .../2-libnfnetlink0_1.0.1-3build3_amd64.deb ...
+Unpacking libnfnetlink0:amd64 (1.0.1-3build3) ...
+Selecting previously unselected package libnetfilter-conntrack3:amd64.
+Preparing to unpack .../3-libnetfilter-conntrack3_1.0.9-1_amd64.deb ...
+Unpacking libnetfilter-conntrack3:amd64 (1.0.9-1) ...
+Selecting previously unselected package libnftnl11:amd64.
+Preparing to unpack .../4-libnftnl11_1.2.1-1build1_amd64.deb ...
+Unpacking libnftnl11:amd64 (1.2.1-1build1) ...
+Selecting previously unselected package iptables.
+Preparing to unpack .../5-iptables_1.8.7-1ubuntu5.2_amd64.deb ...
+Unpacking iptables (1.8.7-1ubuntu5.2) ...
+Selecting previously unselected package ufw.
+Preparing to unpack .../6-ufw_0.36.1-4ubuntu0.1_all.deb ...
+Unpacking ufw (0.36.1-4ubuntu0.1) ...
+Selecting previously unselected package acl.
+Preparing to unpack .../7-acl_2.3.1-1_amd64.deb ...
+Unpacking acl (2.3.1-1) ...
+Setting up libip6tc2:amd64 (1.8.7-1ubuntu5.2) ...
+Setting up cron (3.0pl1-137ubuntu3) ...
+Adding group `crontab' (GID 113) ...
+Done.
+Created symlink /etc/systemd/system/multi-user.target.wants/cron.service -> /lib/systemd/system/cron.service.
+Setting up libnftnl11:amd64 (1.2.1-1build1) ...
+Setting up acl (2.3.1-1) ...
+Setting up libnfnetlink0:amd64 (1.0.1-3build3) ...
+Setting up libnetfilter-conntrack3:amd64 (1.0.9-1) ...
+Setting up iptables (1.8.7-1ubuntu5.2) ...
+update-alternatives: using /usr/sbin/iptables-legacy to provide /usr/sbin/iptables (iptables) in auto mode
+update-alternatives: using /usr/sbin/ip6tables-legacy to provide /usr/sbin/ip6tables (ip6tables) in auto mode
+update-alternatives: using /usr/sbin/iptables-nft to provide /usr/sbin/iptables (iptables) in auto mode
+update-alternatives: using /usr/sbin/ip6tables-nft to provide /usr/sbin/ip6tables (ip6tables) in auto mode
+update-alternatives: using /usr/sbin/arptables-nft to provide /usr/sbin/arptables (arptables) in auto mode
+update-alternatives: using /usr/sbin/ebtables-nft to provide /usr/sbin/ebtables (ebtables) in auto mode
+Setting up ufw (0.36.1-4ubuntu0.1) ...
+
+Creating config file /etc/ufw/before.rules with new version
+
+Creating config file /etc/ufw/before6.rules with new version
+
+Creating config file /etc/ufw/after.rules with new version
+
+Creating config file /etc/ufw/after6.rules with new version
+Created symlink /etc/systemd/system/multi-user.target.wants/ufw.service -> /lib/systemd/system/ufw.service.
+Processing triggers for libc-bin (2.35-0ubuntu3.18) ...
+Running kernel seems to be up-to-date.
+
+No services need to be restarted.
+
+No containers need to be restarted.
+
+No user sessions are running outdated binaries.
+
+No VM guests are running outdated hypervisor (qemu) binaries on this host.
+Synchronizing state of cron.service with SysV service script with /lib/systemd/systemd-sysv-install.
+Executing: /lib/systemd/systemd-sysv-install enable cron
+Default incoming policy changed to 'deny'
+(be sure to update your rules accordingly)
+Default outgoing policy changed to 'allow'
+(be sure to update your rules accordingly)
+Default routed policy changed to 'deny'
+(be sure to update your rules accordingly)
+Rules updated
+Rules updated (v6)
+Rules updated
+Rules updated (v6)
+Verify a second SSH session on 20022, then enable UFW from that session.
