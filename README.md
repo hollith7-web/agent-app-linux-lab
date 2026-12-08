@@ -4,6 +4,8 @@ Ubuntu 22.04 실습 VM에 원본 Agent 앱을 배포하고, Bash로 프로세스
 
 **실측 결과** — Boot Sequence 5단계 `[OK]`, `Agent READY`, `0.0.0.0:15034` 리슨을 확인했습니다. 사용자 crontab을 등록하고 수동 실행 없이 **40초 만에 로그가 2줄에서 3줄로 증가**했습니다. 크기 회전, 기간별 통계, 7일 압축과 30일 아카이브 삭제도 검증했습니다.
 
+동료평가 문항은 항목 1의 검증 표와 항목 2~5의 답변에 순서대로 대응합니다. [사진의 19문항과 보너스 상세 답변](docs/peer-review-rubric.md)
+
 | 환경 | 실제 구성 |
 | --- | --- |
 | 검증 일시 | 2026년 12월 8일, Asia/Seoul (KST) |
@@ -14,16 +16,18 @@ Ubuntu 22.04 실습 VM에 원본 Agent 앱을 배포하고, Bash로 프로세스
 
 ## 평가 기준과 증거
 
+평가표 **항목 1**의 여덟 가지 검증 순서입니다. [항목 1 시연 명령과 답변](docs/peer-review-rubric.md#항목-1-구현과-검증)
+
 | 평가 항목 | 관측 결과 | 확인 자료 |
 | --- | --- | --- |
-| SSH 변경과 root 원격 차단 | 일반 계정 20022 접속, `sshd -T`의 `port 20022`·`permitrootlogin no`, root 접속 거부 `exit 255` | [유효 설정](docs/evidence/02-firewall-and-listeners.txt) · [root 거부](docs/evidence/03-root-login-denied.txt) |
-| UFW 활성 및 허용 포트 | `Status: active`, 기본 인바운드 거부. IPv4·IPv6 TCP 20022·15034만 허용 | [UFW 출력](docs/evidence/02-firewall-and-listeners.txt) |
-| 역할 계정과 그룹·ACL | admin·dev·test 및 common·core 확인. QA가 만든 `0660` 파일을 dev가 수정. QA 키·로그·스크립트 접근 차단 | [ACL](docs/evidence/05-admin-ownership-and-acl.txt) · [QA](docs/evidence/06-qa-access.txt) · [dev](docs/evidence/07-developer-access.txt) |
-| 앱 실행 환경과 부팅 | `agent-admin` UID 1001, Boot 5단계 `[OK]`, `Agent READY`, 리스너 PID 2660 | [환경과 최초 실행](docs/evidence/12-original-key-path-mismatch.txt) · [최종 부팅](docs/evidence/08-boot-and-inactive-warning.txt) |
-| 관제와 경고 | 미기동·포트 불일치 `exit 1`. UFW·CPU·MEM 경고 뒤 기록 지속. 디스크 81%에서 경고, 80%에서 정상 기록 | [수동 관제](docs/evidence/09-cron-and-active-monitor.txt) · [실패·경계값](docs/evidence/10-bonus-and-failure-tests.txt) |
-| 누적 로그와 매분 cron | `0660 agent-admin:agent-core`. 18:18:27에 2줄, 18:19:07에 3줄. 18:19:03 기록은 cron 실행분 | [등록과 누적](docs/evidence/09-cron-and-active-monitor.txt) |
-| 크기 회전 | 10 MiB 파일과 회전분 9개로 시작. 실행 후 활성 파일 포함 총 10개 유지 | [회전 실험](docs/evidence/10-bonus-and-failure-tests.txt) |
-| 리포트와 시간 보존 | 실제 로그 3건 통계, 구간 양끝 포함, 7일 압축·6일 유지·30일 삭제, 경로 없음·권한 오류 검증 | [실측 통계](docs/evidence/11-live-report-and-retention.txt) · [보너스 테스트](docs/evidence/10-bonus-and-failure-tests.txt) |
+| 1-1. SSH 변경과 root 원격 차단 | 일반 계정 20022 접속, `sshd -T`의 `port 20022`·`permitrootlogin no`, root 접속 거부 `exit 255` | [유효 설정](docs/evidence/02-firewall-and-listeners.txt) · [root 거부](docs/evidence/03-root-login-denied.txt) |
+| 1-2. UFW 활성 및 허용 포트 | `Status: active`, 기본 인바운드 거부. IPv4·IPv6에서 SSH `20022/tcp`와 앱 `15034/tcp`를 허용 | [UFW 출력](docs/evidence/02-firewall-and-listeners.txt) |
+| 1-3. 역할 계정과 그룹·ACL | admin·dev는 common·core, test는 common. QA가 만든 `0660` 파일을 dev가 수정하고 QA의 키·로그 접근은 거부됨 | [ACL](docs/evidence/05-admin-ownership-and-acl.txt) · [QA](docs/evidence/06-qa-access.txt) · [dev](docs/evidence/07-developer-access.txt) |
+| 1-4. Boot Sequence 통과 | `agent-admin` UID 1001, 부팅 5단계 `[OK]`, `Agent READY`, 리스너 PID 2660 | [최종 부팅](docs/evidence/08-boot-and-inactive-warning.txt) |
+| 1-5. 프로세스·포트 평가와 실패 코드 | PID와 리스너 소유자를 대조. 앱 미기동·포트 불일치는 `exit 1`, 정상 수치 행 추가 없음 | [미기동](docs/evidence/12-original-key-path-mismatch.txt) · [포트 실패](docs/evidence/10-bonus-and-failure-tests.txt) |
+| 1-6. 지정 형식으로 누적 기록 | `/var/log/agent-app/monitor.log`에 시각·PID·CPU·MEM·DISK_USED를 `>>`로 누적. `0660 agent-admin:agent-core` | [누적 출력과 권한](docs/evidence/09-cron-and-active-monitor.txt) |
+| 1-7. 매분 cron 자동 증가 | 18:18:27에 2줄, 18:19:07에 3줄. 수동 실행 없이 18:19:03에 신규 레코드 기록 | [crontab과 전후 로그](docs/evidence/09-cron-and-active-monitor.txt) |
+| 1-8. 크기 회전 | 평가표의 10MB를 코드에서 10 MiB로 구현. 활성 로그 1개와 이전 로그 9개, 총 10개 유지 | [10,485,760바이트 회전 실험](docs/evidence/10-bonus-and-failure-tests.txt) |
 
 ## 작업 히스토리
 
@@ -315,14 +319,44 @@ tail -n 5 "$AGENT_LOG_DIR/monitor.log"
 
 ## 동료평가에서 설명할 핵심
 
-| 질문 | 이 실습에서의 답변 |
+### 항목 2 구현 선택
+
+| 문항 | 이 실습의 답변 |
 | --- | --- |
-| 포트를 20022로 바꾼 이유는 무엇인가요? | 기본 22번을 대상으로 하는 자동 접속 시도를 줄입니다. 인증은 공개키 요구와 root 원격 차단으로 제어하고, UFW는 인바운드 도달 경로를 제한합니다. |
-| QA는 왜 파일을 올릴 수 있고 키는 못 읽나요? | QA가 속한 `agent-common`에는 홈 통과와 업로드 폴더 접근을 허용했습니다. 키·로그 경로는 별도 그룹 `agent-core`가 접근할 수 있습니다. QA가 쓴 파일을 dev가 수정하고, QA에서 키 접근이 거부되는 것을 확인했습니다. |
-| 왜 프로세스와 포트를 같이 보나요? | 프로세스가 있어도 바인딩에 실패할 수 있고, 다른 프로세스가 같은 포트를 열 수도 있습니다. 이번 모니터는 앱 바이너리의 PID와 소켓 소유 PID를 비교합니다. |
-| 파일 전체 경로와 앱에 전달한 값이 왜 다른가요? | 과제는 `t_secret.key` 전체 경로를 지정하지만 바이너리는 디렉터리와 그 안의 `secret.key`를 요구합니다. 래퍼와 링크를 사용해 한 키 파일을 두 요구에 맞췄습니다. |
-| crontab에 올린 것과 실제 실행의 차이는 어떻게 증명했나요? | `crontab -l`은 예약을 보여 줍니다. 서비스 활성 여부와 등록 전후 로그 줄 수를 확인해 40초 동안 수동 호출 없이 2줄 → 3줄이 된 것을 기록했습니다. |
-| 다음 분에 로그가 늘지 않으면 어디를 보나요? | 앱·포트와 관제 수동 출력에서 실패 위치를 확인합니다. cron 서비스·사용자 crontab·로그 쓰기 권한을 확인하고, 시스템 저널 조회 권한이 있는 계정은 `journalctl -t agent-app-monitor`로 예약 작업 출력을 확인할 수 있습니다. |
+| 2-1. 프로세스·포트 명령 | `ps -u "$EUID" -o pid=`로 계정을 좁히고 `/proc/$pid/exe -ef`로 실제 바이너리를 대조합니다. `ss -H -ltnp`에서 15034로 필터링해 리스너가 같은 앱 소유인지 확인합니다. |
+| 2-2. CPU·MEM·DISK 추출과 포맷 | `/proc/stat` 1초 차이, `MemTotal`과 `MemAvailable`, `df -P /`의 `Use%`를 사용합니다. 키와 시각 형식을 고정해 각 줄을 비교하고 파싱할 수 있습니다. |
+| 2-3. 개발자 소유와 admin 실행 | `0750 agent-dev:agent-core`라 개발자는 수정하고 admin은 그룹 권한으로 읽고 실행합니다. cron은 admin의 사용자 crontab으로 실행됩니다. |
+| 2-4. 크기 회전 방식 | 스크립트가 기존 파일 크기와 새 레코드 길이를 검사합니다. 10 MiB를 넘기 전에 9번 정리, 8→1번 순차 이동, 현재 파일 이동과 새 줄 추가를 같은 배타 잠금에서 수행합니다. |
+
+[항목 2 명령·계산식·권한 설명](docs/peer-review-rubric.md#항목-2-구현-선택과-동작-원리)
+
+### 항목 3 보안과 운영 원리
+
+| 문항 | 이 실습의 답변 |
+| --- | --- |
+| 3-1. SSH의 위협 모델 | 포트 변경은 기본 22번 자동 시도를 줄입니다. 공개키, root 원격 차단, 로그인 그룹과 제한 sudo가 접근 및 권한의 범위를 제어합니다. |
+| 3-2. 키와 로그의 최소 권한 | QA에게는 업로드와 상위 경로 통과에 필요한 권한을 부여합니다. 키 노출과 운영 기록 변경 권한은 업무상 필요한 `agent-core`에 제한합니다. |
+| 3-3. 경고와 실패 분리 | 미기동·리스너 없음은 `exit 1`입니다. UFW 비활성이나 자원 임계값 초과 시에도 값을 수집해 이상 전후의 기록을 보존합니다. |
+| 3-4. `>`와 `>>` | `>`는 기존 내용을 비우고 씁니다. `>>`는 끝에 추가해 이전 샘플을 보존합니다. 회전·추가 동시 실행은 `flock`으로 조정합니다. |
+
+[항목 3 위협 모델·접근권·리다이렉션 예시](docs/peer-review-rubric.md#항목-3-보안과-운영의-근거)
+
+### 항목 4 운영 응용
+
+| 문항 | 적용할 진단과 설계 |
+| --- | --- |
+| 4-1. Nginx로 변경 | `nginx.service`의 MainPID와 워커를 확인하고 실제 `listen` 주소·포트 및 HTTP 상태를 검사합니다. 관제·접근·오류 로그를 구분하고 피크 트래픽·응답시간·오류율을 기준으로 임계값을 정합니다. |
+| 4-2. 프로세스는 실행 중인데 포트가 없을 때 | `ss`로 리스너의 존재·주소·소유 PID를 확인하고, 실행 설정과 오류 로그에서 바인딩·초기화·충돌을 점검합니다. 로컬 응답을 확인한 뒤 UFW·포워딩을 살핍니다. |
+| 4-3. 로그 급증으로 디스크가 찰 때 | 단기는 `df -h`·`df -i`·`du`로 사용량을 파악하고 필요한 증거를 보존하며 닫힌 회전본을 정리합니다. 중기는 급증 원인을 고치고 로그별 회전·압축·보존·공간 경보를 적용합니다. |
+
+Nginx 전환과 로그 폭증은 시나리오별 대응입니다. 현재 배포의 실제 실패 증거는 앱 프로세스를 유지한 상태에서 임시 검사 포트 15035를 사용해 `exit 1`을 확인한 기록입니다. [항목 4 상세 진단 순서](docs/peer-review-rubric.md#항목-4-응용과-장애-대응) · [포트 불일치 원본 출력](docs/evidence/10-bonus-and-failure-tests.txt)
+
+### 항목 5 보너스
+
+- **통계와 기간 필터** — 실제 샘플 3건에서 CPU 평균 27.53%, MEM 16.80%, DISK_USED 18.00%였습니다. 최대·최소와 발생 시각, 건수도 출력합니다. 양끝 포함과 잘못된 날짜 거부는 별도 구간 시험에서 확인했습니다. [실측 통계](docs/evidence/11-live-report-and-retention.txt)
+- **시간 기반 보존** — 임시 로그에서 7일 압축·6일 유지·30일 아카이브 삭제를 확인했습니다. gzip 무결성과 원문 일치, 대상 없음, 권한 부족, 경로 없음도 확인했습니다. [시간·예외 경계 증적](docs/evidence/10-bonus-and-failure-tests.txt)
+
+[항목 5 두 가지 보너스의 구현과 시연 명령](docs/peer-review-rubric.md#항목-5-보너스-검증)
 
 ## 소스와 추가 자료
 
@@ -335,5 +369,6 @@ tail -n 5 "$AGENT_LOG_DIR/monitor.log"
 | [agent-lab-provision](agent-lab-provision) · [sshd-agent-lab.conf](sshd-agent-lab.conf) · [agent-lab.sudoers](agent-lab.sudoers) | 최초 SSH·계정·ACL 및 제한 sudo 구성 |
 
 - [미션 수행 내역서](docs/mission-report.md) — 요구사항별 설정 명령과 결과
-- [동료평가 개념 설명과 예시 문답 11개](docs/peer-review.md) — 상세 개념과 예상 질문
+- [평가표 문항별 상세 답변](docs/peer-review-rubric.md) — 사진 속 19문항과 보너스, 구두 답변·확인 명령·실제 출력
+- [동료평가 개념 설명과 연습 문답 11개](docs/peer-review.md) — 관련 개념과 추가 연습 질문
 - [검증 로그 전체 목록](docs/evidence/README.md) — 역할별 SSH 출력, 부팅·cron·경계값 원본 증거
