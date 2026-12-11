@@ -724,5 +724,5 @@ Nginx 전환과 로그 폭증은 시나리오별 대응입니다. 현재 배포�
 
 - [미션 수행 내역서](docs/mission-report.md) — 요구사항별 설정 명령과 결과
 - [평가표 문항별 상세 답변](docs/peer-review-rubric.md) — 사진 속 19문항과 보너스, 구두 답변·확인 명령·실제 출력
-- [동료평가 개념 설명과 연습 문답 11개](docs/peer-review.md) — 관련 개념과 추가 연습 질문
+- [동료평가 구두 답변 연습](docs/peer-review.md) — 19문항과 보너스를 짧게 답하고 실제 출력으로 증명하는 순서
 - [검증 로그 전체 목록](docs/evidence/README.md) — 역할별 SSH 출력, 부팅·cron·경계값 원본 증거

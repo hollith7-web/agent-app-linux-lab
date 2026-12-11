@@ -12,6 +12,8 @@
 
 문항의 전체 맥락과 작업 이력은 [README](../README.md), 확인에 사용한 콘솔 출력은 [증적 목록](evidence/README.md)에 있습니다.
 
+평가 전에 소리 내어 연습할 때는 [구두 답변과 실제 증거 연습](peer-review.md)에서 각 질문의 첫 문장과 보여 줄 로그를 확인할 수 있습니다.
+
 ## 계정 명령어 답변 한눈에 보기
 
 **계정**은 명령을 시작하는 사용자입니다. `lab-operator`는 SSH로 접속한 일반 계정이며, 네트워크 확인은 허용된 `agent-lab-network-evidence` 도구를 sudo로 실행합니다. `AGENT_HOME` 같은 변수를 사용하는 명령은 실습 VM에서 먼저 `source /etc/agent-app.env`를 실행합니다. `4-1`~`4-3`의 명령은 운영 응용 질문에 답할 때 제시하는 예시입니다. 상세 원리와 실제 증적은 아래 문항별 답변에 있습니다.
@@ -210,15 +212,36 @@ CPU와 MEM은 소수 첫째 자리, 디스크는 정수로 기록합니다. `LC_
 
 ### 2-3. 소유자와 실행자를 어떤 그룹·권한으로 구분했나요?
 
-> `monitor.sh`는 `agent-dev:agent-core` 소유이며 모드는 `0750`입니다. dev가 소유자로 내용을 수정하고, core 그룹에 속한 `agent-admin`은 읽고 실행합니다. cron은 `agent-admin` 본인의 crontab으로 등록해 같은 UID로 실행합니다.
+> `monitor.sh`는 개발자가 관리하도록 `agent-dev:agent-core 0750`으로 배치했습니다. 첫 자리 7은 개발자의 읽기·쓰기·실행, 둘째 자리 5는 core 그룹의 읽기·실행입니다. core 멤버인 `agent-admin`으로 직접 실행과 cron을 설정했습니다. 실제 SSH 세션에서도 admin의 실행 허용과 수정 거부를 확인했습니다.
 
 | 권한 자리 | 실제 적용 |
 | --- | --- |
-| `7 = rwx` | 소유자 `agent-dev`가 수정하고 실행 |
-| `5 = r-x` | 그룹 `agent-core`가 읽고 실행. `agent-admin`은 이 권한을 사용 |
+| `7 = 4 + 2 + 1 = rwx` | 소유자 `agent-dev`가 읽고, 수정하고, 실행 |
+| `5 = 4 + 1 = r-x` | 그룹 `agent-core`가 읽고 실행. `agent-admin`은 이 권한을 사용 |
 | `0 = ---` | 기타 사용자에게 접근 권한 없음. `agent-test`는 core에 속하지 않음 |
 
-현재 `$AGENT_HOME/bin`은 `root:agent-core 0750`이라 두 core 역할은 디렉터리를 통과하되 엔트리 이름을 임의로 바꾸는 쓰기 권한은 없습니다. dev에게는 스크립트 파일 내용 수정 권한이 있습니다. 사용자 crontab에 등록된 `monitor.sh`는 관리자 일반 UID로 실행되고 기록은 umask·그룹 상속·ACL 아래 `0660 agent-admin:agent-core`로 남았습니다. `ufw status` 조회만 sudo에 위임했습니다. [개발자 파일 설치](evidence/04-developer-install.txt) · [계정 및 ACL](evidence/05-admin-ownership-and-acl.txt) · [사용자 cron과 로그](evidence/09-cron-and-active-monitor.txt)
+**말로 풀어 보면** `stat`으로 파일에서 어떤 권한을 줄지 읽고, `id`로 현재 계정이 그중 어떤 자리를 쓸 수 있는지 확인합니다. `agent-admin`의 UID는 1001이고 보조 그룹에 `agent-core`가 있어 둘째 자리 `5`를 사용합니다. 일반 스크립트를 실행한 프로세스는 실행을 요청한 계정의 권한으로 동작합니다. 그래서 `agent-admin`으로 호출한 관제와 그 계정의 사용자 crontab은 모두 UID 1001로 실행합니다.
+
+**화면에서는 세 가지를 이어서 보여 줍니다.** 12월 11일에 세 계정으로 각각 다시 SSH 접속해 다음 출력을 수집했습니다.
+
+| 확인할 사실 | 실행 계정과 명령 | 평가자가 읽을 실제 출력 |
+| --- | --- | --- |
+| 관제 파일의 소유자·그룹·모드 | `agent-admin`에서 `stat -c '%a %U:%G %n' "$AGENT_HOME/bin/monitor.sh"` | `750 agent-dev:agent-core /home/agent-admin/agent-app/bin/monitor.sh` |
+| admin이 그룹 권한으로 실행 가능하며 수정은 거부됨 | `agent-admin`에서 `id`와 `test -r "$monitor" && test -x "$monitor" && test ! -w "$monitor"` | `uid=1001(agent-admin)`과 `1002(agent-core)`, `[OK] agent-admin can read and execute monitor.sh. File write is denied.` |
+| dev와 QA의 차이 | `agent-dev`에서 `test -w "$monitor" && test -x "$monitor"`, `agent-test`에서 `test ! -r "$monitor" && test ! -w "$monitor" && test ! -x "$monitor"` | dev 세션은 수정·실행 성공. QA 세션은 읽기·쓰기·실행이 모두 거부됐음을 출력. |
+| 자동 실행 계정과 산출물 소유자 | `agent-admin` 세션에서 `crontab -l`과 `stat -c '%a %U:%G %n' /var/log/agent-app/monitor.log` | `* * * * *` 관제 등록, `660 agent-admin:agent-core /var/log/agent-app/monitor.log` |
+
+현재 `$AGENT_HOME/bin`은 `root:agent-core 0750`이다. dev와 admin은 그룹의 `x`로 디렉터리를 통과한다. 파일 내용을 수정하는 데 필요한 쓰기 권한은 해당 파일에서 결정되고, 파일 이름을 바꾸거나 새 이름으로 교체하는 데 필요한 쓰기 권한은 상위 디렉터리에서 결정된다. dev는 기존 스크립트 내용을 고칠 수 있다. 실제 dev 세션에서 `test ! -w "$AGENT_HOME/bin"`도 통과했다.
+
+**꼬리 질문 — “admin이 실행했는데 파일 소유자는 왜 dev예요?”**
+
+> “파일 소유자는 누가 파일을 관리할지 정합니다. 실행할 때는 현재 SSH 계정의 권한을 확인하고, cron일 때는 작업을 등록한 계정의 UID로 실행됩니다. 그래서 파일은 dev 소유로 유지되고, 새 측정 로그의 소유자는 실행자인 admin입니다.”
+
+**꼬리 질문 — “sudo를 쓴 다음에도 cron은 admin으로 실행된다고요?”**
+
+> “관제 전체는 admin의 사용자 crontab에 있습니다. 스크립트 안에서 `sudo -n /usr/sbin/ufw status` 조회만 별도 명령으로 실행합니다. `sudo -n -l`의 허용 목록에도 그 조회만 있습니다.”
+
+[세 계정 권한 재검증 원본](evidence/15-monitor-ownership-and-runner.txt) · [디렉터리 ACL](evidence/05-admin-ownership-and-acl.txt) · [cron 등록과 실제 후속 행](evidence/09-cron-and-active-monitor.txt)
 
 ### 2-4. 용량 기반 로그 관리를 어떤 방식으로 구현했나요?
 

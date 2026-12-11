@@ -1,91 +1,244 @@
-# 동료평가 개념 설명과 예시 문답
+# 동료평가에서 바로 말하는 답변
 
-실습은 **역할별 SSH 접속 → 파일 권한 설정 → 원본 앱 실행 → 상태 수집 → cron 기록 → 보존** 순서로 진행했다. 평가에서는 설정의 이유와 확인 명령, 실제 관측값을 이어서 답하면 된다. [수행 내역서](mission-report.md) · [검증 로그](evidence/README.md)
+평가자가 “됐나요?”라고 물으면 **결론 한 문장 → 실제 출력 한 줄 → 그 줄의 의미** 순서로 답한다. “왜요?”라고 묻는 문항에서는 **선택한 방법 → 이유 → 이 프로젝트에서 어떻게 확인했는지** 순서로 말한다. 화면의 숫자를 외울 필요는 없다. 시연 중에는 지금 찍힌 PID·시각·줄 수를 읽고, 아래 숫자는 저장된 증적을 보여 줄 때 쓴다.
 
-실제 평가표의 항목 1~5와 일치하는 구두 답변·확인 명령은 [평가표 문항별 답변과 시연 가이드](peer-review-rubric.md)에 있다. 이 문서의 11문답은 보충 연습용이다.
+| 찾는 내용 | 바로가기 |
+| --- | --- |
+| 헷갈리기 쉬운 소유자·그룹·실행자 | [2-3. 누가 파일을 소유하고 누가 실행하나요?](#2-3-누가-파일을-소유하고-누가-실행하나요) |
+| 실제 결과를 보여 주는 질문 8개 | [항목 1 결과를 증명하는 질문](#항목-1-결과를-증명하는-질문) |
+| 구현과 보안 원리, 운영 응용, 보너스 | [항목 2 구현 설명](#항목-2-구현-설명) · [항목 3 보안과 운영](#항목-3-보안과-운영) · [항목 4 응용](#항목-4-응용) · [항목 5 보너스](#항목-5-보너스) |
 
-## 1. SSH와 호스트 방화벽
+[평가표 상세 답변](peer-review-rubric.md)에는 코드와 원리가, [수행 내역서](mission-report.md)에는 전체 실행 과정이 있다. 아래 명령어에서 `$AGENT_HOME`이나 `$monitor`를 사용하는 경우, 실습 VM에서 먼저 `source /etc/agent-app.env`, `monitor="$AGENT_HOME/bin/monitor.sh"`를 실행한다.
 
-**SSH 공개키 인증.** 서버 호스트 키는 접속 대상 서버의 신원을 확인하고, 사용자 키는 로그인할 계정의 신원을 증명한다. 실습에서는 게스트 콘솔에서 확인한 호스트 키로 접속 대상을 고정했다. 일반 계정마다 서로 다른 공개키를 등록했다.
+## 항목 1 결과를 증명하는 질문
 
-**SSH 설정과 방화벽의 역할.** SSH를 20022에서 리슨하게 하면 기본 22번을 겨냥하는 자동 접속 시도가 줄어든다. `PermitRootLogin no`와 공개키 인증은 로그인 정책을 강제한다. UFW는 인바운드 패킷을 제어하며 실습에서는 TCP 20022·15034만 허용했다. 데몬이 실제로 포트를 열었는지는 `ss -ltnp`로, 방화벽 정책은 `ufw status verbose`로 확인한다. [OpenSSH 매뉴얼](https://man.openbsd.org/sshd_config) · [Ubuntu 방화벽 문서](https://ubuntu.com/server/docs/how-to/security/firewalls/)
+### 1-1. SSH 20022와 root 차단이 됐나요?
 
-### Q1. SSH 포트를 바꾸면 보안 설정이 끝나나요?
+> “`lab-operator`로 20022에 접속했습니다. `sshd -T`에 `port 20022`와 `permitrootlogin no`가 있고, `ss`에서도 sshd가 20022를 실제로 리슨합니다. root로 접속했을 때는 거부됐습니다.”
 
-포트 변경은 기본 22번을 겨냥하는 자동 시도를 줄입니다. 저는 공개키 인증, root 원격 로그인 차단, UFW 허용 목록을 함께 적용했습니다. `sshd -T`에서 `port 20022`와 `permitrootlogin no`를 확인했고, 실제 root 접속 시도에서도 종료 코드 255가 나왔습니다. [증적](evidence/02-firewall-and-listeners.txt)
+**보여 줄 명령어** — `lab-operator`에서 `sudo -n /usr/local/sbin/agent-lab-network-evidence`. 시연 1단계에는 아래 명령의 결과가 구분되어 나온다.
 
-### Q2. SSH 접근을 잃지 않고 포트를 어떻게 바꿨나요?
+```text
+port 20022
+permitrootlogin no
+tcp   LISTEN 0      128          0.0.0.0:20022      0.0.0.0:*    users:(("sshd",pid=347,fd=3))
+root@127.0.0.1: Permission denied (publickey).
+[OK] root 원격 접근 거부 (SSH exit 255)
+```
 
-기존 세션을 유지한 상태에서 `sshd -t`로 문법을 검사하고, `sshd -T`로 유효 설정을 확인한 후 서비스를 reload했습니다. 다른 터미널에서 20022로 일반 계정 접속에 성공한 뒤 그 세션에서 UFW를 활성화하고 다시 확인했습니다. 상위 방화벽이나 포트 포워딩이 있다면 새 포트가 게스트까지 도달해야 합니다.
+**꼬리 질문** — `sshd -T`는 설정 파일로 계산한 적용값을, `ss`는 실행 중인 서버의 소켓 상태를 보여 준다. root 차단은 설정값과 실제 접속 결과를 함께 제시한다. [설정과 리스너 원본](evidence/02-firewall-and-listeners.txt) · [root 거부 원본](evidence/03-root-login-denied.txt)
 
-### Q3. 방화벽에 15034를 허용했는데도 연결이 실패하면 무엇부터 확인하나요?
+### 1-2. UFW가 활성화됐고 두 포트만 허용하나요?
 
-`ss -ltnp`로 15034가 실제로 리슨 중인지, 리스너가 원본 앱 소유인지 확인합니다. 리슨 중이면 바인딩 주소, 게스트 UFW 규칙, VM 포워딩을 순서대로 확인합니다. 이번 앱의 `0.0.0.0:15034`는 게스트의 모든 IPv4 인터페이스에서 연결을 수신하는 상태입니다. [실제 리스너](evidence/08-boot-and-inactive-warning.txt)
+> “`Status: active`라 UFW가 작동하고, 기본 인바운드는 거부합니다. 허용 목록은 SSH용 20022/tcp와 앱용 15034/tcp입니다. IPv6에도 같은 규칙을 적용했습니다.”
 
-## 2. 계정, 그룹과 ACL
+**보여 줄 것** — 시연 1단계의 `ufw status verbose` 결과에서 아래 줄을 가리킨다. 이 조회는 `lab-operator`에게 허용된 검증 도구 안에서 실행된다.
 
-**역할 기반 접근 제어.** UID로 실행자를 구분하고 보조 그룹으로 파일 공유 범위를 정했다. `agent-common`은 admin·dev·test의 업로드 협업에, `agent-core`는 admin·dev의 키·로그·실행 파일 접근에 사용했다.
+```text
+Status: active
+Default: deny (incoming), allow (outgoing), disabled (routed)
+20022/tcp                  ALLOW IN    Anywhere
+15034/tcp                  ALLOW IN    Anywhere
+20022/tcp (v6)             ALLOW IN    Anywhere (v6)
+15034/tcp (v6)             ALLOW IN    Anywhere (v6)
+```
 
-| 설정 | 의미 | 실습 적용 |
-| --- | --- | --- |
-| 파일 `r/w/x` | 읽기·내용 수정·실행 | `0750`은 소유자 rwx, 그룹 r-x, 기타 사용자 --- |
-| 디렉터리 `r/w/x` | 목록·항목 생성/삭제·경로 통과 | 홈의 `--x` ACL로 경로를 아는 그룹 사용자가 하위 공유 폴더까지 이동 |
-| 디렉터리 setgid | 새 항목의 그룹 상속 | QA가 만든 업로드 파일도 `agent-common` 그룹 |
-| 접근 ACL과 기본 ACL | 현재 항목의 접근 제어와 신규 항목의 권한 상속 | 홈에 접근 ACL, 공유·보호 폴더에 기본 ACL |
-| ACL mask | 소유 그룹과 이름을 지정한 사용자·그룹 ACL 항목의 유효 권한 상한 | `getfacl`의 `mask::` 및 `#effective:`로 확인 |
+**꼬리 질문** — `active`는 방화벽 활성 상태를 확인한다. “두 포트만”의 근거는 기본 거부 정책과 허용 목록이다. [UFW 원본](evidence/02-firewall-and-listeners.txt)
 
-`2770`은 setgid와 소유자·그룹의 디렉터리 읽기·쓰기·통과 권한을 결합한다. 새 파일에 실행권이 생기는지는 파일 생성 시 요청한 권한에도 좌우된다. 협업 테스트에서 QA가 만든 업로드 파일은 `0660`이었다. [Linux setfacl 매뉴얼](https://man7.org/linux/man-pages/man1/setfacl.1.html) · [권한 증적](evidence/05-admin-ownership-and-acl.txt)
+### 1-3. 세 계정과 그룹이 실제로 나뉘나요?
 
-### Q4. upload_files 하나를 2770으로 설정하면 공유가 되나요?
+> “admin과 dev는 common·core, test는 common에 속합니다. QA가 업로드 파일을 만들고 dev가 내용을 추가했습니다. QA로 키와 로그에 접근했을 때는 거부됐습니다.”
 
-상위 디렉터리를 통과할 수 있어야 하고, 새로 만든 파일의 그룹에도 쓰기 권한이 필요합니다. 저는 admin 홈을 지나갈 수 있도록 `agent-common:--x`를 부여하고, 업로드 디렉터리에 setgid와 기본 ACL을 적용했습니다. QA가 쓴 문장을 dev가 읽고 같은 파일에 추가해 검증했습니다. [QA](evidence/06-qa-access.txt) · [dev](evidence/07-developer-access.txt)
+**보여 줄 것** — 시연 2단계에서 먼저 `id agent-test` 결과에 common이 있는지 보고, 이어지는 실제 접근 결과를 가리킨다.
 
-### Q5. agent-admin은 개발자 소유의 monitor.sh를 어떻게 실행하나요?
+```text
+[OK] QA denied: /home/agent-admin/agent-app/api_keys/t_secret.key
+[OK] QA denied: /var/log/agent-app
+Created by agent-test
+Updated by agent-dev
+```
 
-`agent-dev:agent-core` 소유와 `0750`을 적용했습니다. 개발자의 `7`은 읽기·수정·실행, 그룹의 `5`는 읽기·실행입니다. `agent-admin`은 agent-core에 속해 실행할 수 있습니다. `agent-test`에는 이 스크립트를 실행할 권한이 없습니다. [스크립트 배치 증적](evidence/04-developer-install.txt)
+**꼬리 질문** — QA는 홈에서 목록을 읽을 권한이 없어도 ACL의 `--x`로 이미 아는 업로드 경로까지 통과할 수 있다. 쓰기는 업로드 폴더의 `agent-common` 권한으로 가능하다. [그룹·ACL 원본](evidence/05-admin-ownership-and-acl.txt) · [실제 공유 파일 결과](evidence/14-peer-demo-rehearsal.txt)
 
-### Q6. cron 실행자에게 sudo를 어디까지 허용했나요?
+### 1-4. 앱이 5단계를 통과했나요?
 
-`agent-admin`에는 인수가 `status`로 고정된 `/usr/sbin/ufw status`만 비대화식으로 허용했습니다. 앱과 관제, 로그 기록·압축은 UID 1001에서 실행합니다. `sudo -n -l`로 허용 목록을 보고 임의 sudo 명령이 거부되는 것도 확인했습니다. [실제 허용 범위](evidence/12-original-key-path-mismatch.txt)
+> “일반 계정 `agent-admin`으로 실행했고 5단계가 모두 OK였습니다. 마지막 `Agent READY`와 TCP 15034 리스너까지 확인했습니다.”
 
-## 3. 실행 환경과 상태 점검
+**보여 줄 것** — 시연 3단계의 부팅 기록과 `ss -H -ltnp 'sport = :15034'` 결과를 차례로 보여 준다.
 
-**환경 변수.** SSH 세션과 cron은 실행 환경이 다를 수 있다. 공통 경로와 포트를 `/etc/agent-app.env`에서 읽으면 실행 위치와 계정 로그인 설정에 좌우되는 부분이 줄어든다. `source`는 현재 셸의 설정을 읽고 `export`는 앱과 같은 자식 프로세스에도 전달한다. `ss`와 부팅 출력으로 설정이 실제 동작에 이어졌는지 검증한다.
+```text
+[1/5] Checking User Account               [OK]
+[2/5] Verifying Environment Variables     [OK]
+[3/5] Checking Required Files             [OK]
+[4/5] Checking Port Availability          [OK]
+[5/5] Verifying Log Permission            [OK]
+Agent READY
+```
 
-**프로세스와 포트.** 프로세스가 떠 있는 상태에서도 바인딩 오류가 날 수 있고, 검사 대상 포트를 별도 프로세스가 열 수도 있다. 모니터는 `agent-admin` 프로세스의 실행 파일을 대조한 뒤 15034 리스너의 소유 PID가 그 후보에 포함되는지 확인한다. 실습에서는 후보 PID 2658·2660 중 실제 소켓을 소유한 2660을 기록했다. [수동 실행](evidence/09-cron-and-active-monitor.txt)
+**꼬리 질문** — 첫 시도에서는 키 경로가, 두 번째는 키 파일명이 달라 실패했다. 실행 래퍼가 원본 앱에 키 디렉터리를 전달하고 `secret.key` 링크가 명세의 `t_secret.key`를 가리키도록 했다. 원본 바이너리 해시는 일치했다. [부팅 원본](evidence/08-boot-and-inactive-warning.txt) · [오류와 조치](mission-report.md#부팅-오류와-조치의-근거)
 
-| 지표 | 계산 | 해석 |
-| --- | --- | --- |
-| CPU | `/proc/stat` 두 시점의 전체 차이와 유휴 차이를 이용해 `100 × (전체차이 - 유휴차이) / 전체차이` | 1초 동안의 VM 전체 CPU 사용률. 유휴에는 idle과 iowait를 포함 |
-| MEM | `100 × (MemTotal - MemAvailable) / MemTotal` | 회수 가능한 캐시 등을 고려한 가용 메모리 기반 사용률 |
-| DISK_USED | `df -P /`의 `Use%` | 루트 파일시스템의 저장 공간 사용률 |
+### 1-5. 앱이나 리스너가 없으면 실패하나요?
 
-CPU는 20%, 메모리는 10%, 디스크는 80%를 **초과**하면 경고한다. 예를 들어 디스크가 정확히 80%면 해당 경고가 없고, 81%면 경고와 기록이 함께 나온다. [Linux 커널 /proc 문서](https://docs.kernel.org/filesystems/proc.html) · [경계값 증적](evidence/10-bonus-and-failure-tests.txt)
+> “정상 상태에서는 앱 프로세스의 PID가 TCP 15034를 소유하는지 확인합니다. 앱을 띄우기 전에는 프로세스 검사에서, 앱을 켜 둔 채 15035를 검사한 임시 시험에서는 포트 검사에서 각각 종료 코드 1이 나왔습니다.”
 
-### Q7. 명세와 원본 앱의 키 경로 차이를 어떻게 해결했나요?
+**보여 줄 것** — 시연 4단계의 정상 리스너 출력과 6단계의 실패 출력을 비교한다. 아래는 포트 불일치 시험이다.
 
-`AGENT_KEY_PATH`의 미션 값은 `api_keys/t_secret.key`의 전체 경로입니다. 바이너리는 `api_keys` 디렉터리 값을 받고 `secret.key`를 열었습니다. 실행 래퍼에서 이 앱의 환경에만 디렉터리를 전달하고 `secret.key` 링크가 동일한 `t_secret.key`를 가리키게 했습니다. 해시가 제공 원본과 일치하며 Boot Sequence가 5단계 모두 `[OK]`를 출력했습니다. [부팅 증적](evidence/08-boot-and-inactive-warning.txt)
+```text
+Process agent-app-linux-x86 [OK] (candidate PIDs: 1054 1056)
+[FAIL] No TCP 15035 listener owned by the app.
+Monitor exit: 1
+[OK] No healthy log line on port failure.
+```
 
-### Q8. 언제 exit 1을 하고, 언제 수집을 계속하나요?
+**꼬리 질문** — 15035는 임시 복사본의 검사 포트다. 실제 앱은 15034에서 계속 실행 중이었다. [미기동 원본](evidence/12-original-key-path-mismatch.txt) · [리스너 실패 원본](evidence/14-peer-demo-rehearsal.txt)
 
-앱 프로세스가 없거나 그 앱이 TCP 15034를 리슨하지 않으면 `exit 1`로 종료하고 정상 상태 로그를 추가하지 않습니다. UFW 비활성이나 사용률 임계값 초과는 `[WARNING]`을 출력하고 기록을 계속합니다. 실제로 CPU 42.4%, MEM 17.3%에서 경고와 로그 추가를 확인했습니다. [활성 UFW 상태에서 실행](evidence/09-cron-and-active-monitor.txt)
+### 1-6. 정해진 형식으로 로그를 이어 쓰나요?
 
-## 4. cron, 리포트와 로그 보존
+> “`monitor.log`에 시각, 실제 리스너 PID, CPU, 메모리, 디스크를 한 줄로 기록했습니다. `tail`에서 앞선 줄과 새 줄이 같이 남은 것을 확인할 수 있습니다.”
 
-**cron 시간표.** 사용자 crontab 앞의 다섯 필드는 분, 시, 일, 월, 요일이다. `* * * * *`는 매분, `17 3 * * *`는 매일 03:17이다. cron은 SSH 로그인 셸의 환경에 기대지 않도록 절대경로를 사용하고 스크립트가 공통 환경 파일을 읽게 했다.
+**보여 줄 명령어** — `agent-admin`에서 `tail -n 3 /var/log/agent-app/monitor.log`를 실행한다. 아래 두 줄은 12월 11일 리허설의 실제 샘플이다.
 
-**회전과 보존.** 용량 기반 회전은 현재 로그에 한 줄을 더해 10 MiB를 넘기기 전에 파일을 넘기며 현재 파일을 포함해 최대 10개를 유지한다. 시간 기반 보존은 7일 이상 수정되지 않은 `*.log`를 압축하고, 아카이브 생성 시점부터 30일이 지난 `*.gz`를 삭제한다. 사용량이 빠르게 늘면 크기 회전의 개수 한도가 먼저 적용될 수 있다.
+```text
+[2026-12-11 16:34:05] PID:1056 CPU:22.8% MEM:10.5% DISK_USED:22%
+[2026-12-11 16:35:03] PID:1056 CPU:37.7% MEM:23.6% DISK_USED:22%
+```
 
-**동시 실행.** 파일 잠금인 `flock`으로 같은 로그의 추가·회전·아카이브 이동을 한 번에 한 프로세스씩 진행한다. 리포트는 공유 잠금으로 읽는다. 압축 파일의 무결성과 게시를 확인한 뒤 원본 로그를 삭제한다. [경계값 및 보존 테스트](evidence/10-bonus-and-failure-tests.txt)
+**꼬리 질문** — PID는 `ss`에서 확인한 앱의 리스너 PID를 뜻한다. [실제 누적 로그](evidence/14-peer-demo-rehearsal.txt)
 
-### Q9. crontab 등록이 아니라 자동 실행을 어떻게 증명했나요?
+### 1-7. cron이 실제로 자동 실행됐나요?
 
-`crontab -l`로 매분 실행을 확인하고, `systemctl is-active cron.service`로 데몬이 활성 상태인지 봤습니다. 수동 실행 없이 18:18:27 KST의 2줄이 18:19:07 KST에 3줄이 됐습니다. 새 줄의 시각은 18:19:03 KST였습니다. [등록과 신규 로그](evidence/09-cron-and-active-monitor.txt)
+> “`agent-admin`의 `crontab -l`에서 매분 실행을 확인했습니다. 이후 수동 실행 없이 기다렸고, 301줄이 302줄로 늘면서 16:35:03의 새 샘플이 추가됐습니다.”
 
-### Q10. 기간 리포트와 보존 작업의 대상은 각각 무엇인가요?
+**보여 줄 것** — 시연 5단계에서 `crontab -l`, `systemctl is-active cron.service`, 대기 전후 `wc -l`과 `tail -n 1`을 차례로 보여 준다.
 
-`report.sh`는 현재 `monitor.log`에서 시작과 종료를 모두 포함하는 구간을 읽고 세 지표의 평균·최대·최소·건수와 극값 시각을 보여 줍니다. `retain-logs.sh`는 오래된 `*.log`를 압축하고 오래된 아카이브 `*.gz`를 삭제합니다. 실제 로그로 리포트를 돌렸고 임시 파일로 7일과 30일 경계를 검증했습니다. [실제 리포트](evidence/11-live-report-and-retention.txt) · [보존 테스트](evidence/10-bonus-and-failure-tests.txt)
+```text
+Before  2026-12-11 16:34:05 KST | lines: 301
+After   2026-12-11 16:35:06 KST | lines: 302
+[2026-12-11 16:35:03] PID:1056 CPU:37.7% MEM:23.6% DISK_USED:22%
+[OK] New record arrived while waiting for cron.
+```
 
-### Q11. 다음 분에 로그가 늘지 않으면 어떻게 진단하나요?
+**꼬리 질문** — 등록은 `crontab -l`로, 실행 결과는 대기 중 추가된 행으로 증명한다. 평가 당일 실행한다면 화면에 찍힌 실제 줄 수와 타임스탬프를 읽으면 된다. [리허설 원본](evidence/14-peer-demo-rehearsal.txt)
 
-앱 프로세스와 15034 리스너부터 확인하고 `agent-admin`으로 모니터를 직접 실행해 오류를 읽습니다. 이어서 cron 서비스, 사용자 crontab, 스크립트 실행권, 로그 폴더 쓰기권을 확인합니다. 시스템 저널 조회 권한이 있는 운영 계정에서는 `journalctl -t agent-app-monitor`로 예약 작업의 출력도 확인할 수 있습니다.
+### 1-8. 10MB·10개 크기 제한이 작동하나요?
+
+> “10 MiB로 만든 임시 로그에 다음 줄을 추가했더니 기존 파일이 `monitor.1.log`로 옮겨졌습니다. 첫 회전본은 10,485,760바이트였고, 새 활성 파일을 포함해 총 10개였습니다.”
+
+**보여 줄 것** — 시연 6단계에서 `truncate -s 10485760`으로 만든 임시 로그와 회전 결과를 보여 준다.
+
+```text
+[OK] 10 log files, newest rotation 10485760 bytes, active 65 bytes.
+```
+
+**꼬리 질문** — 활성 파일 1개와 번호 회전본 9개를 합쳐 총 10개다. 10 MiB는 `10 × 1024 × 1024`바이트다. [회전 결과 원본](evidence/14-peer-demo-rehearsal.txt)
+
+## 항목 2 구현 설명
+
+### 2-1. 프로세스와 포트를 왜 둘 다 보나요?
+
+> “`ps`로 관제 계정의 프로세스를 찾고 `/proc/<PID>/exe`로 앱 실행 파일을 확인합니다. `ss`로 15034 리스너의 소유 PID를 읽어 앞에서 찾은 앱 PID인지 대조합니다.”
+
+**붙여 말하기** — 프로세스 기동 중에 바인딩에 실패할 수 있다. 포트를 열고 있는 다른 프로세스도 있을 수 있다. 이번 출력은 후보 `1054 1056` 중 실제 리스너가 `1056`인 경우였다. [수동 관제 원본](evidence/14-peer-demo-rehearsal.txt)
+
+### 2-2. CPU·MEM·DISK를 어떻게 계산했나요?
+
+> “CPU는 `/proc/stat` 누적 카운터를 1초 간격으로 두 번 읽어서 사용한 비율을 계산했습니다. 메모리는 전체 RAM에서 사용 가능 메모리를 뺀 비율, 디스크는 `df -P /`의 루트 파일시스템 사용률입니다.”
+
+**붙여 말하기** — 카운터 자체는 부팅 후 누적 수치라 **두 번의 차이**를 본다. 로그의 시각과 필드명을 고정해 `report.sh`가 줄마다 같은 위치에서 수치를 찾아 집계한다. [측정 코드](../monitor.sh) · [실측 출력](evidence/09-cron-and-active-monitor.txt)
+
+### 2-3. 누가 파일을 소유하고 누가 실행하나요?
+
+> “`monitor.sh`는 `agent-dev:agent-core 0750`입니다. 개발자는 소유자 권한 7로 내용을 수정할 수 있습니다. `agent-admin`은 core 그룹 권한 5로 읽고 실행하고, 파일 쓰기는 거부됩니다. cron도 `agent-admin` 계정에 등록했으니 실행자는 admin입니다.”
+
+숫자는 **읽기 4 + 쓰기 2 + 실행 1**로 읽는다. `750`의 7은 dev의 읽기·쓰기·실행, 5는 core의 읽기·실행, 0은 기타 사용자의 권한 없음이다. `agent-admin`은 `id`에 `agent-core`가 있으므로 5의 권한을 사용한다.
+
+**평가자에게 보여 줄 순서**
+
+| 먼저 볼 것 | 실제 출력과 읽는 법 |
+| --- | --- |
+| `stat`의 소유와 권한 | `750 agent-dev:agent-core /home/agent-admin/agent-app/bin/monitor.sh`. 파일을 수정하는 소유자는 dev다. |
+| admin SSH에서 `id`와 접근 시험 | `uid=1001(agent-admin)`, `1002(agent-core)`. `test -r "$monitor" && test -x "$monitor" && test ! -w "$monitor"` 통과. |
+| dev·QA의 접근 시험 | dev는 파일 수정·실행 허용. QA는 파일 읽기·수정·실행이 모두 거부됨. |
+| admin SSH에서 `crontab -l`과 로그의 `stat` | admin의 매분 작업 등록, `660 agent-admin:agent-core /var/log/agent-app/monitor.log`. |
+
+```text
+750 agent-dev:agent-core /home/agent-admin/agent-app/bin/monitor.sh
+660 agent-admin:agent-core /var/log/agent-app/monitor.log
+[OK] agent-admin can read and execute monitor.sh. File write is denied.
+[OK] agent-dev can edit and execute monitor.sh. Directory entry write is denied.
+[OK] agent-test cannot read, write or execute monitor.sh.
+```
+
+**꼬리 질문 — “파일은 왜 dev 소유인데 기록은 admin 소유예요?”** 파일을 누가 수정할 수 있는지는 파일의 소유권이 결정한다. 누가 실행했는지는 그 프로세스를 시작한 계정에 따라 결정된다. admin의 cron이 측정 파일을 만들었으므로 로그 소유자는 admin, 그룹은 로그 디렉터리에서 상속받은 core다.
+
+**꼬리 질문 — “cron이 sudo로 도나요?”** cron의 실제 실행 계정은 admin이다. 스크립트 안의 `sudo -n /usr/sbin/ufw status`만 조회를 위임했다. `sudo -n -l`에 이 명령만 표시된다. [세 계정 권한 검사 원본](evidence/15-monitor-ownership-and-runner.txt) · [자동 누적 원본](evidence/14-peer-demo-rehearsal.txt) · [2-3 상세 근거](peer-review-rubric.md#2-3-소유자와-실행자를-어떤-그룹권한으로-구분했나요)
+
+### 2-4. 로그 회전은 어느 순간 시작하나요?
+
+> “`stat`으로 현재 파일 크기를 읽고 다음 행과 줄바꿈의 길이를 더합니다. 10 MiB를 넘기면 오래된 9번을 정리하고, 큰 번호부터 옮겨서 현재 파일을 1번에 보냅니다. 같은 잠금 안에서 새 파일에 기록합니다.”
+
+**붙여 말하기** — 번호가 큰 것부터 한 칸씩 옮기면, 아직 보존해야 할 작은 번호의 파일을 먼저 덮어쓰는 상황을 피한다. 크기 확인부터 쓰기까지 `flock` 배타 잠금을 사용한다. [코드와 회전 결과](../monitor.sh) · [검증 원본](evidence/10-bonus-and-failure-tests.txt)
+
+## 항목 3 보안과 운영
+
+### 3-1. SSH 포트와 root 제한은 무슨 도움이 되나요?
+
+> “포트를 바꾸면 기본 22번을 향하는 자동 접근 시도를 줄입니다. 공개키 요구와 root 원격 로그인 차단으로 로그인 경로를 제어했습니다. 로그인 후 필요한 작업만 일반 계정의 sudo로 위임했습니다.”
+
+**이어 보여 줄 것** — `sshd -T`의 `permitrootlogin no`·`pubkeyauthentication yes`와 실제 root SSH 거부. 포트를 광범위하게 조회하는 상대라면 다른 TCP 포트도 찾을 수 있다. [SSH 유효 설정](evidence/02-firewall-and-listeners.txt) · [위임 정책](../agent-lab.sudoers)
+
+### 3-2. QA 권한을 왜 공유 폴더로 제한했나요?
+
+> “QA가 해야 할 일은 업로드 테스트라 공유 폴더 권한을 줬습니다. 키와 운영 로그는 admin·dev의 업무에 필요해서 core로 한정했습니다. QA 계정으로 키·로그 접근을 시도했을 때 거부됨을 확인했습니다.”
+
+**이어 보여 줄 것** — 시연 2단계의 `[OK] QA denied`와 `getfacl`의 두 그룹 이름. 이름을 아는 공유 경로까지 통과할 수 있도록 홈에는 `--x`를 별도로 적용했다. [QA 결과](evidence/06-qa-access.txt)
+
+### 3-3. 왜 경고가 떠도 기록하나요?
+
+> “부하가 높아진 시점의 수치를 남겨야 전후 상황을 비교할 수 있습니다. 앱은 계속 리슨하므로 CPU·메모리·디스크나 UFW 이상은 경고 후 기록합니다. 앱이나 그 앱의 포트를 확인하지 못하면 1로 종료합니다.”
+
+**이어 보여 줄 것** — 실제 수동 실행에서 CPU 42.4%, MEM 17.3% 경고 뒤 `[INFO] Log appended`가 나왔다. 별도 실행에서는 `UFW is inactive`가 나와도 기록했다. [자원 경고](evidence/09-cron-and-active-monitor.txt) · [UFW 경고](evidence/08-boot-and-inactive-warning.txt)
+
+### 3-4. 왜 로그에 >>를 사용했나요?
+
+> “`>`는 기존 내용을 비우고 씁니다. `>>`는 파일 끝에 추가하므로 1분 전 기록을 유지할 수 있습니다. 관제 로그는 시간이 지날수록 샘플이 쌓여야 해서 `>>`를 사용했습니다.”
+
+**이어 보여 줄 것** — `monitor.sh`의 `printf '%s\n' "$record" >> "$log_file"`와 여러 시각이 남은 `tail` 출력. `2>&1`은 cron 콘솔에서 표준 오류와 표준 출력을 함께 보내는 별도의 동작이다. [기록 코드](../monitor.sh) · [누적 증거](evidence/14-peer-demo-rehearsal.txt)
+
+## 항목 4 응용
+
+이 항목은 평가용 상황 질문이다. 아래 답은 문제를 받았을 때의 운영 판단 순서다.
+
+### 4-1. 대상을 Nginx로 바꾸면 무엇을 고치나요?
+
+> “프로세스는 Nginx 서비스의 MainPID와 워커를 봅니다. 포트는 Nginx 설정의 실제 주소와 80·443 같은 리스너를 확인하고, 가능하면 HTTP 응답까지 검사합니다. 관제 로그와 웹 접근·오류 로그 경로를 구분하고, 평소 트래픽과 응답시간·오류율에 맞춰 기준을 정합니다.”
+
+**생각할 순서** — 서비스 프로세스 → 주소와 포트 → HTTP 응답 → 어느 로그와 경보를 볼지. [상세 시나리오](peer-review-rubric.md#항목-4-응용과-장애-대응)
+
+### 4-2. 프로세스는 떠 있는데 외부에서 접속이 안 되면요?
+
+> “서버 안에서 `ss`로 리스너가 있는지, 주소와 포트가 맞는지, 그 소켓이 앱 소유인지 먼저 봅니다. 리스너가 없거나 소유자가 다르면 앱 로그, 초기화 오류와 포트 충돌을 확인합니다. 로컬에서 응답하면 UFW와 VM 포워딩을 확인합니다.”
+
+**이어 보여 줄 것** — 임시 시험에서 `Process [OK]` 뒤 `No TCP 15035 listener`가 나온 장면을 예시로 든다. [실제 실패 로그](evidence/10-bonus-and-failure-tests.txt)
+
+### 4-3. 로그 때문에 디스크가 차기 시작하면요?
+
+> “먼저 `df -h`와 `df -i`로 어느 파일시스템의 공간이나 inode가 부족한지 봅니다. `du`로 큰 로그를 확인하고 최근 장애 증거를 보존한 뒤 처리 가능한 회전분부터 정리합니다. 장기적으로는 급증 원인을 해결하고 파일별 용량·보존 기간·경보를 잡습니다.”
+
+**생각할 순서** — 사용량 확인 → 증거 보존 → 안전한 공간 확보 → 증가 원인 해결. 열린 삭제 파일이 의심될 때 운영 계정에서 `lsof +L1`로 확인할 수 있다. [상세 시나리오](peer-review-rubric.md#항목-4-응용과-장애-대응)
+
+## 항목 5 보너스
+
+### 5. 무엇을 더 구현했고 어떻게 검증했나요?
+
+> “`report.sh`로 CPU·MEM·디스크의 평균, 최대·최소와 시각, 건수를 계산했습니다. 두 시각을 넘기면 해당 구간만 집계합니다. 로그 보존은 7일 된 임시 로그를 압축하고 30일 된 임시 아카이브를 삭제하는 것까지 검증했습니다.”
+
+**보여 줄 것** — 시연 6단계에서 실제 리포트의 `Samples: 302`와 별도 날짜 시험의 `Compressed: 1, deleted: 1`을 보여 준다. 302는 저장된 리허설 숫자이며, 현재 로그로 다시 실행하면 건수가 달라질 수 있다.
+
+```text
+Samples: 302
+[INFO] Compressed: 1, deleted: 1
+[OK] Recent file kept, gzip content verified, expired archive removed.
+```
+
+[실제 통계와 임시 보존 결과](evidence/14-peer-demo-rehearsal.txt) · [기간 필터와 날짜 경계 상세 로그](evidence/10-bonus-and-failure-tests.txt)

@@ -1,0 +1,37 @@
+[SSH account] agent-admin
+2026-12-11 19:12:58 KST
+
+[command] id
+uid=1001(agent-admin) gid=1003(agent-admin) groups=1003(agent-admin),1001(agent-common),1002(agent-core)
+
+[command] stat -c "%a %U:%G %n" "$monitor" "$AGENT_LOG_DIR/monitor.log"
+750 agent-dev:agent-core /home/agent-admin/agent-app/bin/monitor.sh
+660 agent-admin:agent-core /var/log/agent-app/monitor.log
+
+[command] test -r "$monitor" && test -x "$monitor" && test ! -w "$monitor"
+[OK] agent-admin can read and execute monitor.sh. File write is denied.
+
+[command] crontab -l
+# BEGIN agent-app tasks
+* * * * * /bin/bash -o pipefail -c '/home/agent-admin/agent-app/bin/monitor.sh 2>&1 | /usr/bin/logger -t agent-app-monitor'
+17 3 * * * /bin/bash -o pipefail -c '/home/agent-admin/agent-app/bin/retain-logs.sh 2>&1 | /usr/bin/logger -t agent-app-retention'
+# END agent-app tasks
+
+[command] sudo -n -l
+Matching Defaults entries for agent-admin on agent-lab:
+    env_reset, mail_badpass, secure_path=/usr/local/sbin\:/usr/local/bin\:/usr/sbin\:/usr/bin\:/sbin\:/bin\:/snap/bin, use_pty
+
+User agent-admin may run the following commands on agent-lab:
+    (root) NOPASSWD: /usr/sbin/ufw status
+[SSH account] agent-dev
+[command] id
+uid=1002(agent-dev) gid=1004(agent-dev) groups=1004(agent-dev),1001(agent-common),1002(agent-core)
+
+[command] test -w "$monitor" && test -x "$monitor" && test ! -w "$AGENT_HOME/bin"
+[OK] agent-dev can edit and execute monitor.sh. Directory entry write is denied.
+[SSH account] agent-test
+[command] id
+uid=1003(agent-test) gid=1005(agent-test) groups=1005(agent-test),1001(agent-common)
+
+[command] test ! -r "$monitor" && test ! -w "$monitor" && test ! -x "$monitor"
+[OK] agent-test cannot read, write or execute monitor.sh.

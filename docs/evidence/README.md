@@ -19,6 +19,7 @@ Ubuntu 22.04.5 LTS x86_64 실습 VM에서 2026년 12월 8일 KST에 수집한 �
 - [agent-admin 권한, 세 계정의 그룹, ACL 출력](05-admin-ownership-and-acl.txt)
 - [agent-test 업로드와 보호 경로 접근 차단](06-qa-access.txt)
 - [agent-dev 공유 파일 수정](07-developer-access.txt)
+- [12월 11일 관제 파일 소유자·실행자와 세 계정 권한 재검증](15-monitor-ownership-and-runner.txt) — `stat`, `id`, 세 계정의 파일 접근 검사, admin의 `crontab -l`과 허용 sudo 조회
 
 ## 앱 실행과 관제
 
