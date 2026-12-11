@@ -36,7 +36,7 @@
 | 3-2 최소 권한 | `agent-admin` 조회 / `agent-test` 접근 확인 | `getfacl -p "$AGENT_HOME/api_keys" /var/log/agent-app` | “QA에는 업로드 권한을 주고, 키와 로그의 읽기·쓰기는 core의 운영 역할에 한정했습니다.” |
 | 3-3 경고와 실패 | `agent-admin` | `"$AGENT_HOME/bin/monitor.sh"`의 `[WARNING]`와 `[INFO] Log appended` | “앱이나 리스너를 확인하지 못하면 실패입니다. 앱이 실행되는 동안의 부하나 방화벽 경고는 기록을 이어가 장애 전후를 비교합니다.” |
 | 3-4 리다이렉션 | `agent-admin` | `printf '%s\n' "$record" >> "$log_file"` | “`>`는 기존 내용을 비우고, `>>`는 끝에 보탭니다. 그래서 이전 수치를 유지하려고 `>>`를 사용합니다.” |
-| 4-1 Nginx 전환 | 웹 서버의 운영 계정 예시 | `systemctl show nginx.service -p MainPID`, `ss -ltnp`, `curl --max-time 5 http://127.0.0.1/health` | “실제 마스터·워커, 배포 포트 및 HTTP 응답을 확인합니다. 로그 경로와 임계값은 서비스 트래픽과 운영 기준에 맞춥니다.” |
+| 4-1 Nginx 전환 | 웹 서버 운영 계정 | `systemctl status nginx`, `ss -ltnp` | “Nginx가 실행 중인지와 실제 웹 포트를 확인합니다. 접근·오류 로그를 보고 평소 부하와 HTTP 오류율·응답시간에 맞춰 경고 기준을 정합니다.” |
 | 4-2 리스너 장애 | 앱을 운영하는 계정 | `ss -ltnp`, 앱 부팅 로그와 `/etc/agent-app.env` 확인 | “소켓 존재, 주소·포트·소유 PID, 바인딩 오류 순으로 보고 로컬이 정상이라면 UFW와 포워딩을 살핍니다.” |
 | 4-3 로그 폭증 | 로그에 조회 권한이 있는 운영 계정 | `df -h /var/log/agent-app`, `df -i /var/log/agent-app`, `du -x -h -d 1 /var/log` | “단기에는 어느 마운트의 블록·inode가 부족한지 파악하고 증거를 보존합니다. 중기에는 급증 원인과 회전·보관·경보 정책을 개선합니다.” |
 | 5 보너스 | `agent-admin` | `"$AGENT_HOME/bin/report.sh"` 및 임시 경로의 보존 시험 | “실제 로그의 평균·극값·건수를 확인했고, 임시 로그로 7일 압축과 30일 아카이브 삭제 조건을 검증했습니다.” |
@@ -310,27 +310,25 @@ cat "$demo_dir/redirection.log"  # third 한 줄
 
 ### 4-1. 대상이 Nginx 웹 서버라면 프로세스·포트·로그·임계값을 어떻게 바꾸나요?
 
-> 프로세스는 `nginx.service` 상태와 메인 PID, 실제 마스터·워커를 확인합니다. 포트는 Nginx 설정의 `listen` 주소와 80·443처럼 배포에 필요한 포트를 대조하고, 가능하면 HTTP 응답까지 검사합니다. 자체 관제 로그는 웹 서버의 접근·오류 로그와 경로를 분리하고, 트래픽과 운영 기준을 보고 임계값을 정합니다.
+> Nginx가 실행 중인지 확인하고, 포트는 실제 웹 설정에 맞춰 80이나 443을 봅니다. 접근 로그로 요청을, 오류 로그로 실패 원인을 확인하고 관제 결과는 따로 저장합니다. 경고 기준은 평소 부하에 맞추고 HTTP 오류율과 응답시간도 봅니다.
 
-| 요소 | 현재 실습 | Nginx로 바꿀 때 |
-| --- | --- | --- |
-| **프로세스** | `agent-admin`의 PID와 제공 바이너리 inode 대조 | systemd 환경이면 `systemctl show nginx.service -p MainPID -p ActiveState -p SubState`와 `ps -C nginx -o pid,ppid,user,args`로 유닛·마스터·워커를 확인합니다. 데몬과 관제 UID가 다를 수 있어 현재 `ps -u "$EUID"` 필터를 그대로 쓰면 후보가 누락될 수 있습니다. |
-| **포트·응답** | TCP 15034, 앱 PID와 소켓 PID 대조 | 실제 `listen` 설정의 주소·포트와 리스너 소유자를 확인합니다. HTTP 80, HTTPS 443은 예시입니다. 헬스 경로, 가상 호스트, TLS 이름을 배포에 맞춰 확인합니다. |
-| **로그** | `/var/log/agent-app/monitor.log`, 측정 1회당 한 줄 | 관제의 자체 출력 경로·권한·회전을 정합니다. Nginx 접근 로그는 요청 흐름, 오류 로그는 서버·업스트림 오류를 확인합니다. 요청 처리 중 계속 열린 서버 로그는 회전 후 파일 재오픈을 고려합니다. |
-| **임계값** | CPU 20%, MEM 10%, 루트 디스크 80% | 트래픽의 평시와 피크 기준을 구한 뒤 CPU·MEM 지속 시간과 해당 로그 파일시스템의 용량 한도를 설정합니다. 응답코드 5xx 비율, 응답시간, 응답 실패 연속 횟수를 함께 볼 수 있습니다. |
+1. **프로세스** — 검사 대상을 Agent 앱에서 Nginx 서비스로 바꿉니다. `systemctl status nginx`로 실행 상태를 봅니다.
+2. **포트** — 15034에서 Nginx가 사용하는 웹 포트로 바꿉니다. 보통 HTTP는 80, HTTPS는 443입니다.
+3. **로그** — 접근 로그에서 요청과 응답 상태를, 오류 로그에서 실패 원인을 봅니다. 관제 측정값은 별도 파일에 쌓습니다.
+4. **임계값** — 평소 사용량을 바탕으로 CPU·메모리·디스크 기준을 정합니다. 웹 요청의 서버 오류율과 응답시간도 관제합니다.
+
+<details>
+<summary>명령을 물어보면 보여 줄 예시</summary>
 
 ```bash
-# systemd에서 Nginx를 운영하는 예시 서버의 읽기용 진단
-systemctl show nginx.service -p ActiveState -p SubState -p MainPID
-ps -C nginx -o pid,ppid,user,args
-ss -ltnp '( sport = :80 or sport = :443 )'
-nginx -t
-# /health가 실제 구성에 있을 때만 실제 가상 호스트의 주소로 검사
-curl --silent --show-error --max-time 5 -o /dev/null -w '%{http_code}\n' \
-  http://127.0.0.1/health
+systemctl status nginx                   # 서비스 실행 상태
+ss -ltnp                                 # 실제 리슨 포트
+curl -I --max-time 5 http://127.0.0.1/    # 로컬 HTTP 80으로 운영할 때의 응답 확인
 ```
 
-HTTP 검사는 배포에서 정한 기대 응답코드와 비교합니다. 소유 PID와 Nginx 설정 파일 조회는 운영 계정에 부여된 적절한 범위에서 수행합니다. `nginx -t`는 설정 문법과 참조 파일 열기를 검사하고, `nginx -T`는 그 설정 내용도 출력합니다. `-T` 출력은 진단에 필요한 부분만 공유합니다. [Nginx 명령 옵션](https://nginx.org/en/docs/switches.html) · [Nginx 로그 회전과 재오픈](https://nginx.org/en/docs/control.html#logs)
+웹 서버 운영 계정에서 확인하는 응용 예시입니다. HTTP 응답은 실제 서비스 주소와 기대 상태 코드에 맞춰 확인합니다.
+
+</details>
 
 ### 4-2. 프로세스는 살아 있는데 포트가 안 열리면 무엇부터 확인하나요?
 
