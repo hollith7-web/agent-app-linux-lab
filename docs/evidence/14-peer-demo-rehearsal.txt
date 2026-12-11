@@ -1,0 +1,247 @@
+Agent App 동료평가 시연
+설치된 Ubuntu VM을 사용합니다. 각 단계에서 Enter를 누르면 확인 명령과 실제 출력이 차례로 표시됩니다.
+[OK] 호스트 키가 확인된 일반 계정 SSH 20022 접속
+
+[1/6] SSH 20022, root 차단, UFW
+일반 운영 계정으로 SSH 유효 설정, 리스너, 방화벽 허용 규칙을 확인합니다.
+
+lab-operator@127.0.0.1:20022
+id
+sudo -n /usr/local/sbin/agent-lab-network-evidence
+uid=1000(lab-operator) gid=1000(lab-operator) groups=1000(lab-operator)
+port 20022
+permitrootlogin no
+pubkeyauthentication yes
+passwordauthentication no
+kbdinteractiveauthentication no
+allowgroups lab-operator
+allowgroups agent-common
+tcp   LISTEN 0      128          0.0.0.0:20022      0.0.0.0:*    users:(("sshd",pid=347,fd=3))
+tcp   LISTEN 0      128             [::]:20022         [::]:*    users:(("sshd",pid=347,fd=4))
+Status: active
+Logging: on (low)
+Default: deny (incoming), allow (outgoing), disabled (routed)
+New profiles: skip
+
+To                         Action      From
+--                         ------      ----
+20022/tcp                  ALLOW IN    Anywhere
+15034/tcp                  ALLOW IN    Anywhere
+20022/tcp (v6)             ALLOW IN    Anywhere (v6)
+15034/tcp (v6)             ALLOW IN    Anywhere (v6)
+
+active
+active
+
+root@127.0.0.1:20022 인증 거부 확인
+root@127.0.0.1: Permission denied (publickey).
+[OK] root 원격 접근 거부 (SSH exit 255)
+
+[2/6] 역할별 SSH와 접근 권한
+QA가 공유 파일을 만들고 dev가 수정합니다. QA의 키·로그 접근 거부와 관제 파일 0750도 확인합니다.
+
+agent-admin@127.0.0.1:20022
+id agent-admin / agent-dev / agent-test, stat monitor.sh, getfacl
+uid=1001(agent-admin) gid=1003(agent-admin) groups=1003(agent-admin),1001(agent-common),1002(agent-core)
+uid=1002(agent-dev) gid=1004(agent-dev) groups=1004(agent-dev),1001(agent-common),1002(agent-core)
+uid=1003(agent-test) gid=1005(agent-test) groups=1005(agent-test),1001(agent-common)
+750 agent-dev:agent-core /home/agent-admin/agent-app/bin/monitor.sh
+# file: /home/agent-admin
+# owner: agent-admin
+# group: agent-admin
+user::rwx
+group::---
+group:agent-common:--x
+mask::--x
+other::---
+
+# file: /home/agent-admin/agent-app/upload_files
+# owner: root
+# group: agent-common
+# flags: -s-
+user::rwx
+group::rwx
+other::---
+default:user::rwx
+default:group::rwx
+default:mask::rwx
+default:other::---
+
+# file: /home/agent-admin/agent-app/api_keys
+# owner: root
+# group: agent-core
+# flags: -s-
+user::rwx
+group::rwx
+other::---
+default:user::rwx
+default:group::rwx
+default:mask::rwx
+default:other::---
+
+# file: /var/log/agent-app
+# owner: root
+# group: agent-core
+# flags: -s-
+user::rwx
+group::rwx
+other::---
+default:user::rwx
+default:group::rwx
+default:mask::rwx
+default:other::---
+
+
+agent-test@127.0.0.1:20022
+agent-test: 공유 파일 생성과 키·로그·관제 스크립트 접근 거부 확인
+660 agent-test:agent-common /home/agent-admin/agent-app/upload_files/.peer-demo-52284dfa02034ffdae6dc563cda6e44d
+[OK] QA denied: /home/agent-admin/agent-app/api_keys/t_secret.key
+[OK] QA denied: /var/log/agent-app
+[OK] QA denied: /home/agent-admin/agent-app/bin/monitor.sh
+
+agent-dev@127.0.0.1:20022
+agent-dev: QA가 만든 파일에 한 줄을 추가하고 내용 확인
+Created by agent-test
+Updated by agent-dev
+
+agent-test@127.0.0.1:20022
+시연용 업로드 파일 정리
+
+[3/6] 원본 앱 부팅과 포트 15034
+앱이 내려가 있으면 일반 계정으로 시작합니다. 다섯 단계 [OK], Agent READY, 리스너를 보여줍니다.
+
+agent-admin@127.0.0.1:20022
+run-app.sh (리스너가 없을 때) → Boot Sequence → ss -H -ltnp
+uid=1001(agent-admin) gid=1003(agent-admin) groups=1003(agent-admin),1001(agent-common),1002(agent-core)
+[LIVE] Starting original app with run-app.sh
+>>> Starting Agent Boot Sequence...
+[1/5] Checking User Account               [OK]
+   ... Running as service user 'agent-admin' (uid=1001)
+[2/5] Verifying Environment Variables     [OK]
+   ... All required Envs correct
+[3/5] Checking Required Files             [OK]
+   ... Verified 'secret.key' with correct key string.
+[4/5] Checking Port Availability          [OK]
+   ... Port 15034 is available.
+[5/5] Verifying Log Permission            [OK]
+   ... Log directory is writable: /var/log/agent-app
+------------------------------------------------------------
+All Boot Checks Passed!
+Agent READY
+LISTEN 0      1      0.0.0.0:15034 0.0.0.0:* users:(("agent-app-linux",pid=1056,fd=4))
+
+[4/6] 수동 모니터 실행
+프로세스와 리스너 PID, UFW, CPU·MEM·디스크, 실제 로그 형식을 확인합니다. 사용률에 따라 경고가 다를 수 있습니다.
+
+agent-admin@127.0.0.1:20022
+source /etc/agent-app.env
+"$AGENT_HOME/bin/monitor.sh"
+tail -n 3 "$AGENT_LOG_DIR/monitor.log"
+stat -c '%a %U:%G %n' "$AGENT_LOG_DIR/monitor.log"
+====== SYSTEM MONITOR RESULT ======
+
+[HEALTH CHECK]
+Process agent-app-linux-x86 [OK] (candidate PIDs: 1054 1056)
+TCP 15034 LISTEN [OK] (PID: 1056)
+UFW [OK] (active)
+
+[RESOURCE MONITORING]
+CPU Usage : 22.8%
+MEM Usage : 10.5%
+DISK Used  : 22%
+[WARNING] CPU threshold exceeded (22.8% > 20%)
+[WARNING] MEM threshold exceeded (10.5% > 10%)
+
+[INFO] Log appended: /var/log/agent-app/monitor.log
+[2026-12-09 23:13:03] PID:2660 CPU:2.6% MEM:25.7% DISK_USED:21%
+[2026-12-09 23:14:03] PID:2660 CPU:3.6% MEM:25.7% DISK_USED:21%
+[2026-12-11 16:34:05] PID:1056 CPU:22.8% MEM:10.5% DISK_USED:22%
+660 agent-admin:agent-core /var/log/agent-app/monitor.log
+
+[5/6] cron이 로그를 추가하는 순간
+crontab과 cron.service를 확인한 뒤 새 로그가 들어올 때까지 자동으로 기다립니다. 이 단계에서는 수동 모니터를 호출하지 않습니다.
+
+agent-admin@127.0.0.1:20022
+crontab -l → systemctl is-active cron.service → wc -l와 tail을 비교하며 대기
+# BEGIN agent-app tasks
+* * * * * /bin/bash -o pipefail -c '/home/agent-admin/agent-app/bin/monitor.sh 2>&1 | /usr/bin/logger -t agent-app-monitor'
+17 3 * * * /bin/bash -o pipefail -c '/home/agent-admin/agent-app/bin/retain-logs.sh 2>&1 | /usr/bin/logger -t agent-app-retention'
+# END agent-app tasks
+active
+Before  2026-12-11 16:34:05 KST | lines: 301
+[2026-12-11 16:34:05] PID:1056 CPU:22.8% MEM:10.5% DISK_USED:22%
+Waiting for the next cron run (up to 80 seconds)...
+After   2026-12-11 16:35:06 KST | lines: 302
+[2026-12-11 16:35:03] PID:1056 CPU:37.7% MEM:23.6% DISK_USED:22%
+[OK] New record arrived while waiting for cron.
+
+[6/6] 실패 분기, 10 MiB 회전, 통계, 보존
+실시간 리포트를 먼저 보여줍니다. 포트 실패와 크기·기간 경계는 VM의 임시 디렉터리에서 확인합니다.
+
+agent-admin@127.0.0.1:20022
+source /etc/agent-app.env
+"$AGENT_HOME/bin/report.sh"
+====== STATISTICS REPORT ======
+[CPU]
+Average : 13.48%
+Maximum : 100.00% at 2026-12-09 08:12:18
+Minimum : 0.00% at 2026-12-08 19:19:03
+[MEM]
+Average : 24.95%
+Maximum : 33.90% at 2026-12-09 08:18:04
+Minimum : 9.20% at 2026-12-08 18:18:04
+[DISK_USED]
+Average : 18.84%
+Maximum : 24.00% at 2026-12-09 08:22:04
+Minimum : 18.00% at 2026-12-08 18:18:04
+Samples: 302
+
+agent-admin@127.0.0.1:20022
+격리된 임시 경로에서 포트 불일치, 10 MiB/10개, 디스크 경고 경계, 기간 통계, 7일 압축 및 30일 삭제 검증
+[Wrong port with the original app process still running]
+====== SYSTEM MONITOR RESULT ======
+
+[HEALTH CHECK]
+Process agent-app-linux-x86 [OK] (candidate PIDs: 1054 1056)
+[FAIL] No TCP 15035 listener owned by the app.
+Monitor exit: 1
+[OK] No healthy log line on port failure.
+
+[10 MiB rotation and ten-file cap in a temporary directory]
+[OK] 10 log files, newest rotation 10485760 bytes, active 65 bytes.
+
+[Strict disk threshold with a temporary df fixture]
+DISK Used  : 80%
+DISK Used  : 81%
+[WARNING] DISK_USED threshold exceeded (81% > 80%)
+[OK] At 80% no disk warning, at 81% the monitor warns and appends.
+
+[Report interval and parse accuracy in a temporary directory]
+[WARNING] Skipped malformed records: 1
+====== STATISTICS REPORT ======
+[CPU]
+Average : 20.00%
+Maximum : 30.00% at 2026-02-25 10:01:00
+Minimum : 10.00% at 2026-02-25 10:00:00
+[MEM]
+Average : 3.00%
+Maximum : 4.00% at 2026-02-25 10:01:00
+Minimum : 2.00% at 2026-02-25 10:00:00
+[DISK_USED]
+Average : 50.00%
+Maximum : 60.00% at 2026-02-25 10:01:00
+Minimum : 40.00% at 2026-02-25 10:00:00
+Samples: 2
+[ERROR] Invalid timestamp: 2026-02-30 10:00:00
+
+[7-day compression and 30-day deletion in a temporary directory]
+[INFO] Archived: historical.log.1796974514.FerqiR6otk.gz
+[INFO] Deleted expired archive: expired.gz
+[INFO] Compressed: 1, deleted: 1
+[OK] Recent file kept, gzip content verified, expired archive removed.
+[INFO] Compressed: 0, deleted: 0
+[WARNING] Missing or inaccessible directory: /tmp/tmp.U9dwmdGBjf/archive
+[WARNING] Missing or inaccessible directory: /tmp/tmp.U9dwmdGBjf/archive
+[OK] No-target, permission-denied and missing-directory paths verified.
+
+[완료] 동료평가 시연 6단계 성공

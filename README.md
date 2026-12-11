@@ -2,13 +2,13 @@
 
 Ubuntu 22.04 실습 VM에 원본 Agent 앱을 배포하고, Bash로 프로세스·포트·방화벽·자원 상태를 검사해 매분 기록했습니다. 운영·개발·QA 계정은 각자의 공개키로 **SSH 20022**에 접속했습니다. 앱과 cron은 일반 계정 `agent-admin`으로 실행했고, UFW 인바운드는 **TCP 20022와 15034**만 허용했습니다.
 
-**실측 결과** — Boot Sequence 5단계 `[OK]`, `Agent READY`, `0.0.0.0:15034` 리슨을 확인했습니다. 사용자 crontab을 등록하고 수동 실행 없이 **40초 만에 로그가 2줄에서 3줄로 증가**했습니다. 크기 회전, 기간별 통계, 7일 압축과 30일 아카이브 삭제도 검증했습니다.
+**실측 결과** — Boot Sequence 5단계 `[OK]`, `Agent READY`, `0.0.0.0:15034` 리슨을 확인했습니다. 최초 설정 후 cron이 40초 만에 로그를 **2줄 → 3줄**로 늘렸고, 12월 11일 리허설에서는 수동 실행 없이 **301줄 → 302줄**로 늘었습니다. 크기 회전, 기간별 통계, 7일 압축과 30일 아카이브 삭제도 검증했습니다. [단계별 명령과 실행 출력](#실제-실행-출력) · [리허설 전체 로그](docs/evidence/14-peer-demo-rehearsal.txt)
 
 동료평가 문항은 항목 1의 검증 표와 항목 2~5의 답변에 순서대로 대응합니다. [사진의 19문항과 보너스 상세 답변](docs/peer-review-rubric.md)
 
 | 환경 | 실제 구성 |
 | --- | --- |
-| 검증 일시 | 2026년 12월 8일, Asia/Seoul (KST) |
+| 검증 일시 | 2026년 12월 8일 최초 구축, 12월 11일 리허설, Asia/Seoul (KST) |
 | 서버 | Windows 호스트의 로컬 QEMU VM, Ubuntu 22.04.5 LTS x86_64 |
 | 접속 범위 | Windows 호스트 포워딩은 `127.0.0.1`에 한정 |
 | 실행 파일 | 과제 제공 `agent-app.zip`의 `agent-app-linux-x86`, 원본과 배포본 SHA-256 일치 |
@@ -95,41 +95,169 @@ Developer updated this file
 
 ## 실제 실행 출력
 
-### SSH와 UFW
+같은 Ubuntu VM에서 **2026년 12월 11일 KST**에 시연 6단계를 다시 실행했습니다. 아래의 출력은 해당 리허설에서 발췌했고, PID와 사용률은 실행마다 달라질 수 있습니다. 최초 구축의 시각과 장애 해결 과정은 위 작업 히스토리에 있습니다. [12월 11일 리허설 전체 출력](docs/evidence/14-peer-demo-rehearsal.txt) · [12월 8일 최초 구축 증적](docs/evidence/README.md)
+
+명령을 직접 재현할 때는 **로컬 Bash**와 **접속한 VM의 Bash**를 구분합니다. 로컬 Bash의 예시는 VM 포워딩 주소와 [SSH 준비 단계](#1-로컬에서-공개키와-설정-파일-전송)에서 만든 계정 키를 사용합니다. Windows에서는 Git Bash에서 로컬 명령을 실행할 수 있습니다. 새 VM에 배포하는 경우 [초기 구성](#새-실습-vm에서-재현)을 먼저 마칩니다.
+
+```bash
+# 로컬 Bash에서 한 번 설정
+host=127.0.0.1
+port=20022
+key_dir="$HOME/.ssh/agent-lab"
+```
+
+### 1. SSH 20022와 root 차단, UFW 확인
+
+**실행 명령** — 로컬 Bash에서 호스트 키를 확인한 서버에 접속합니다. `lab-operator`의 전용 검증 명령이 `sshd -t`, `sshd -T`, `ss -tulnp`, `ufw status verbose`, SSH·cron 서비스 상태를 조회합니다.
+
+```bash
+ssh -i "$key_dir/lab-operator" -o IdentitiesOnly=yes -p "$port" \
+  "lab-operator@$host" 'id; sudo -n /usr/local/sbin/agent-lab-network-evidence'
+
+# root 접속 차단을 확인하는 평가용 접속 시도
+ssh -i "$key_dir/agent-admin" -o IdentitiesOnly=yes -o BatchMode=yes \
+  -p "$port" "root@$host" true
+printf 'SSH exit: %s\n' "$?"
+```
+
+**실제 출력**
 
 ```text
+uid=1000(lab-operator) gid=1000(lab-operator) groups=1000(lab-operator)
 port 20022
 permitrootlogin no
 pubkeyauthentication yes
 passwordauthentication no
 kbdinteractiveauthentication no
-
+allowgroups lab-operator
+allowgroups agent-common
+tcp   LISTEN 0      128          0.0.0.0:20022      0.0.0.0:*    users:(("sshd",pid=347,fd=3))
+tcp   LISTEN 0      128             [::]:20022         [::]:*    users:(("sshd",pid=347,fd=4))
 Status: active
+Logging: on (low)
 Default: deny (incoming), allow (outgoing), disabled (routed)
-20022/tcp       ALLOW IN    Anywhere
-15034/tcp       ALLOW IN    Anywhere
-20022/tcp (v6)  ALLOW IN    Anywhere (v6)
-15034/tcp (v6)  ALLOW IN    Anywhere (v6)
-
+20022/tcp                  ALLOW IN    Anywhere
+15034/tcp                  ALLOW IN    Anywhere
+20022/tcp (v6)             ALLOW IN    Anywhere (v6)
+15034/tcp (v6)             ALLOW IN    Anywhere (v6)
 root@127.0.0.1: Permission denied (publickey).
-SSH exit: 255
+[OK] root 원격 접근 거부 (SSH exit 255)
 ```
 
-### 원본 앱 Boot Sequence
+유효 설정의 `permitrootlogin no`와 접속 거부를 함께 확인합니다. IPv4·IPv6 표는 같은 두 허용 포트에 대한 주소 체계별 규칙입니다. [전용 검증 명령 소스](agent-lab-network-evidence) · [최초 SSH·UFW 증적](docs/evidence/02-firewall-and-listeners.txt)
+
+### 2. 역할별 SSH, ACL과 실제 공유 파일 검증
+
+**실행 명령** — 로컬 Bash에서 계정별 공개키로 접속합니다. 첫 명령은 그룹과 ACL을 조회합니다. 두 번째와 세 번째 명령은 QA가 파일을 만들고 dev가 수정하는 과정입니다. 마지막 명령은 그 시연 파일을 정리합니다.
+
+<details>
+<summary>계정·ACL 조회와 QA·dev 재현 명령</summary>
+
+```bash
+ssh -i "$key_dir/agent-admin" -p "$port" "agent-admin@$host" 'bash -s' <<'ADMIN'
+source /etc/agent-app.env
+id agent-admin
+id agent-dev
+id agent-test
+stat -c '%a %U:%G %n' "$AGENT_HOME/bin/monitor.sh"
+getfacl -p /home/agent-admin "$AGENT_UPLOAD_DIR" "$AGENT_HOME/api_keys" "$AGENT_LOG_DIR"
+ADMIN
+
+probe=".peer-demo-$(date +%s)-$$"
+ssh -i "$key_dir/agent-test" -p "$port" "agent-test@$host" "bash -s -- '$probe'" <<'QA'
+set -e
+source /etc/agent-app.env
+file="$AGENT_UPLOAD_DIR/$1"
+(set -o noclobber; printf 'Created by %s\n' "$(id -un)" > "$file")
+stat -c '%a %U:%G %n' "$file"
+for protected in "$AGENT_KEY_PATH" "$AGENT_LOG_DIR" "$AGENT_HOME/bin/monitor.sh"; do
+  [[ ! -r $protected && ! -w $protected ]]
+  printf '[OK] QA denied: %s\n' "$protected"
+done
+QA
+
+ssh -i "$key_dir/agent-dev" -p "$port" "agent-dev@$host" "bash -s -- '$probe'" <<'DEV'
+set -e
+source /etc/agent-app.env
+file="$AGENT_UPLOAD_DIR/$1"
+[[ -f $file && ! -L $file && -w $file ]]
+printf 'Updated by %s\n' "$(id -un)" >> "$file"
+cat -- "$file"
+DEV
+
+ssh -i "$key_dir/agent-test" -p "$port" "agent-test@$host" "bash -s -- '$probe'" <<'CLEAN'
+source /etc/agent-app.env
+rm -f -- "$AGENT_UPLOAD_DIR/$1"
+CLEAN
+```
+
+</details>
+
+**실제 출력**
 
 ```text
+uid=1001(agent-admin) gid=1003(agent-admin) groups=1003(agent-admin),1001(agent-common),1002(agent-core)
+uid=1002(agent-dev) gid=1004(agent-dev) groups=1004(agent-dev),1001(agent-common),1002(agent-core)
+uid=1003(agent-test) gid=1005(agent-test) groups=1005(agent-test),1001(agent-common)
+750 agent-dev:agent-core /home/agent-admin/agent-app/bin/monitor.sh
+[OK] QA denied: /home/agent-admin/agent-app/api_keys/t_secret.key
+[OK] QA denied: /var/log/agent-app
+[OK] QA denied: /home/agent-admin/agent-app/bin/monitor.sh
+Created by agent-test
+Updated by agent-dev
+```
+
+출력의 `getfacl`에는 홈의 `group:agent-common:--x`와 공유 폴더의 `group::rwx`·`other::---`가 나타났습니다. 시연용 공유 파일은 `660 agent-test:agent-common`으로 생성됐습니다. [ACL과 파일 권한 전체 출력](docs/evidence/14-peer-demo-rehearsal.txt) · [최초 권한 검사](docs/evidence/05-admin-ownership-and-acl.txt)
+
+### 3. 일반 계정 앱 부팅과 현재 리스너
+
+**실행 명령** — `agent-admin`으로 SSH 접속합니다. 기동 전이면 첫 번째 세션에서 `run-app.sh`를 실행하고, 두 번째 세션에서 리스너를 확인합니다. 이미 기동했다면 현재 리스너와 저장된 부팅 출력을 확인합니다.
+
+```bash
+# 로컬 Bash
+ssh -i "$key_dir/agent-admin" -p "$port" "agent-admin@$host"
+
+# VM의 첫 번째 agent-admin SSH 세션
+source /etc/agent-app.env
+id
+test "$AGENT_HOME/api_keys/secret.key" -ef "$AGENT_KEY_PATH"
+sha256sum "$AGENT_APP_BINARY"
+"$AGENT_HOME/bin/run-app.sh"
+```
+
+```bash
+# VM의 별도 agent-admin SSH 세션
+source /etc/agent-app.env
+ss -H -ltnp "sport = :$AGENT_PORT"
+
+# Windows 시연 파일로 부팅한 VM에 부팅 기록이 남아 있는 경우
+if test -r "$AGENT_LOG_DIR/boot-peer-demo.txt"; then
+  sed -n '1,/Agent READY/p' "$AGENT_LOG_DIR/boot-peer-demo.txt"
+fi
+```
+
+**실제 출력**
+
+```text
+[LIVE] Starting original app with run-app.sh
+>>> Starting Agent Boot Sequence...
 [1/5] Checking User Account               [OK]
    ... Running as service user 'agent-admin' (uid=1001)
 [2/5] Verifying Environment Variables     [OK]
+   ... All required Envs correct
 [3/5] Checking Required Files             [OK]
+   ... Verified 'secret.key' with correct key string.
 [4/5] Checking Port Availability          [OK]
+   ... Port 15034 is available.
 [5/5] Verifying Log Permission            [OK]
+   ... Log directory is writable: /var/log/agent-app
 All Boot Checks Passed!
 Agent READY
-LISTEN 0 1 0.0.0.0:15034 0.0.0.0:* users:(("agent-app-linux",pid=2660,fd=4))
+LISTEN 0      1      0.0.0.0:15034 0.0.0.0:* users:(("agent-app-linux",pid=1056,fd=4))
 ```
 
-공통 환경 파일 `/etc/agent-app.env`의 값은 다음과 같습니다.
+<details>
+<summary>앱 환경 값, 키 파일 호환 및 원본 검증</summary>
 
 ```bash
 AGENT_HOME=/home/agent-admin/agent-app
@@ -139,31 +267,257 @@ AGENT_KEY_PATH=$AGENT_HOME/api_keys/t_secret.key
 AGENT_LOG_DIR=/var/log/agent-app
 ```
 
-미션의 테스트 문자열은 `t_secret.key` 한 줄에 저장했습니다. 실행 래퍼에서 앱의 환경에만 `AGENT_KEY_PATH=$AGENT_HOME/api_keys`를 넘기고, 앱이 여는 `secret.key`는 `t_secret.key`를 가리킵니다. 원본 x86_64 바이너리의 SHA-256은 `cdbae8c066e734916b7cd25dc9e651818acf63b2e6817125ede5e85a4de0ff5a`입니다. [경로 오류](docs/evidence/12-original-key-path-mismatch.txt) · [파일명 오류](docs/evidence/13-original-key-name-mismatch.txt) · [최종 부팅](docs/evidence/08-boot-and-inactive-warning.txt)
+테스트 문자열은 `t_secret.key`에 한 줄로 저장했습니다. 래퍼는 앱 프로세스에만 키 디렉터리 `$AGENT_HOME/api_keys`를 넘기고, 앱이 여는 `secret.key`는 `t_secret.key`를 가리킵니다. 배포한 x86_64 바이너리의 SHA-256은 `cdbae8c066e734916b7cd25dc9e651818acf63b2e6817125ede5e85a4de0ff5a`로 제공 원본과 일치했습니다. [키 경로 오류](docs/evidence/12-original-key-path-mismatch.txt) · [파일명 오류](docs/evidence/13-original-key-name-mismatch.txt) · [최초 부팅](docs/evidence/08-boot-and-inactive-warning.txt)
 
-### 수동 관제와 cron 누적
+</details>
 
-```text
-Process agent-app-linux-x86 [OK] (candidate PIDs: 2658 2660)
-TCP 15034 LISTEN [OK] (PID: 2660)
-UFW [OK] (active)
-CPU Usage : 42.4%
-MEM Usage : 17.3%
-DISK Used  : 18%
-[WARNING] CPU threshold exceeded (42.4% > 20%)
-[WARNING] MEM threshold exceeded (17.3% > 10%)
-[INFO] Log appended: /var/log/agent-app/monitor.log
+### 4. 수동 관제와 누적 로그
+
+**실행 명령** — VM에 접속한 `agent-admin` 세션에서 한 번 실행합니다.
+
+```bash
+source /etc/agent-app.env
+"$AGENT_HOME/bin/monitor.sh"
+tail -n 3 "$AGENT_LOG_DIR/monitor.log"
+stat -c '%a %U:%G %n' "$AGENT_LOG_DIR/monitor.log"
 ```
 
+**실제 출력**
+
 ```text
-Before registration 2026-12-08 18:18:27 KST: 2 lines
-After waiting 2026-12-08 18:19:07 KST: 3 lines
-[OK] Cron appended 1 new line(s) without a manual run during the wait.
-[2026-12-08 18:18:04] PID:2660 CPU:1.5% MEM:9.2% DISK_USED:18%
-[2026-12-08 18:18:26] PID:2660 CPU:42.4% MEM:17.3% DISK_USED:18%
-[2026-12-08 18:19:03] PID:2660 CPU:38.7% MEM:23.9% DISK_USED:18%
+====== SYSTEM MONITOR RESULT ======
+
+[HEALTH CHECK]
+Process agent-app-linux-x86 [OK] (candidate PIDs: 1054 1056)
+TCP 15034 LISTEN [OK] (PID: 1056)
+UFW [OK] (active)
+
+[RESOURCE MONITORING]
+CPU Usage : 22.8%
+MEM Usage : 10.5%
+DISK Used  : 22%
+[WARNING] CPU threshold exceeded (22.8% > 20%)
+[WARNING] MEM threshold exceeded (10.5% > 10%)
+
+[INFO] Log appended: /var/log/agent-app/monitor.log
+[2026-12-11 16:34:05] PID:1056 CPU:22.8% MEM:10.5% DISK_USED:22%
 660 agent-admin:agent-core /var/log/agent-app/monitor.log
 ```
+
+프로세스 후보 중 실제 리스너의 PID 1056을 기록했습니다. CPU와 메모리는 초과 경고가 있었고 측정 로그도 누적됐습니다. 최초 구축에서는 UFW 비활성 경고 뒤에도 수집을 계속하는 것을 확인했습니다. [12월 11일 수동 실행](docs/evidence/14-peer-demo-rehearsal.txt) · [최초 구축 UFW 비활성 경고](docs/evidence/08-boot-and-inactive-warning.txt)
+
+### 5. cron에 의한 로그 자동 증가
+
+**실행 명령** — VM의 `agent-admin` SSH 세션에서 등록 상태, 현재 시각, 줄 수, 마지막 레코드를 확인하고 기다립니다. 기다리는 동안 수동으로 `monitor.sh`를 실행하지 않습니다.
+
+```bash
+source /etc/agent-app.env
+crontab -l
+systemctl is-active cron.service
+log="$AGENT_LOG_DIR/monitor.log"
+before=$(tail -n 1 "$log")
+printf 'Before  %s | lines: %s\n%s\n' "$(date '+%F %T %Z')" "$(wc -l < "$log")" "$before"
+printf 'Waiting for the next cron run (up to 80 seconds)...\n'
+after=$before
+for ((attempt = 0; attempt < 20; attempt++)); do
+  sleep 4
+  after=$(tail -n 1 "$log")
+  if [[ -n $after && $after != "$before" ]]; then
+    break
+  fi
+done
+printf 'After   %s | lines: %s\n%s\n' "$(date '+%F %T %Z')" "$(wc -l < "$log")" "$after"
+[[ -n $after && $after != "$before" ]] && printf '[OK] New record arrived while waiting for cron.\n'
+```
+
+**실제 출력**
+
+```text
+# BEGIN agent-app tasks
+* * * * * /bin/bash -o pipefail -c '/home/agent-admin/agent-app/bin/monitor.sh 2>&1 | /usr/bin/logger -t agent-app-monitor'
+17 3 * * * /bin/bash -o pipefail -c '/home/agent-admin/agent-app/bin/retain-logs.sh 2>&1 | /usr/bin/logger -t agent-app-retention'
+# END agent-app tasks
+active
+Before  2026-12-11 16:34:05 KST | lines: 301
+[2026-12-11 16:34:05] PID:1056 CPU:22.8% MEM:10.5% DISK_USED:22%
+Waiting for the next cron run (up to 80 seconds)...
+After   2026-12-11 16:35:06 KST | lines: 302
+[2026-12-11 16:35:03] PID:1056 CPU:37.7% MEM:23.6% DISK_USED:22%
+[OK] New record arrived while waiting for cron.
+```
+
+`crontab -l`은 일정 등록을, `16:35:03` 신규 레코드는 실행 결과를 보여줍니다. 회전과 겹치면 총 줄 수가 줄어들 수 있어 마지막 레코드의 시각과 회전 파일도 확인합니다. 최초 설치 때도 18:18:27의 2줄이 18:19:07에 3줄로 늘었습니다. [12월 11일 자동 기록](docs/evidence/14-peer-demo-rehearsal.txt) · [12월 8일 최초 자동 기록](docs/evidence/09-cron-and-active-monitor.txt)
+
+### 6. 실패 분기, 10 MiB 회전, 통계, 시간 보존
+
+**실시간 통계 명령** — VM의 `agent-admin` SSH 세션에서 실행합니다. 기간 예시는 해당 날짜의 데이터가 활성 `monitor.log`에 있는 VM을 기준으로 합니다.
+
+```bash
+source /etc/agent-app.env
+"$AGENT_HOME/bin/report.sh"
+"$AGENT_HOME/bin/report.sh" '2026-12-11 16:34:00' '2026-12-11 16:35:59'
+```
+
+리허설의 활성 로그 전체 리포트 출력은 다음과 같습니다.
+
+```text
+====== STATISTICS REPORT ======
+[CPU]
+Average : 13.48%
+Maximum : 100.00% at 2026-12-09 08:12:18
+Minimum : 0.00% at 2026-12-08 19:19:03
+[MEM]
+Average : 24.95%
+Maximum : 33.90% at 2026-12-09 08:18:04
+Minimum : 9.20% at 2026-12-08 18:18:04
+[DISK_USED]
+Average : 18.84%
+Maximum : 24.00% at 2026-12-09 08:22:04
+Minimum : 18.00% at 2026-12-08 18:18:04
+Samples: 302
+```
+
+**격리 시험 명령** — 실제 앱을 켜 둔 상태에서 실행합니다. 설치된 스크립트를 VM의 임시 디렉터리로 복사하고, 복사본의 로그·아카이브 경로와 검사용 포트만 변경합니다. 회전 크기, 디스크 사용률, 로그 날짜는 테스트 입력입니다.
+
+<details>
+<summary>리허설에서 실행한 Bash 전체 명령</summary>
+
+아래 코드 전체를 `bash`의 표준 입력으로 전달하거나, 별도 파일에 저장한 뒤 `bash 파일명`으로 실행합니다. 종료 시 `mktemp`로 만든 시험 경로를 정리합니다.
+
+```bash
+#!/bin/bash
+set -euo pipefail
+source /etc/agent-app.env
+
+scratch=$(mktemp -d)
+trap 'rm -rf -- "$scratch"' EXIT
+mkdir "$scratch/log" "$scratch/archive"
+for file in monitor.sh report.sh retain-logs.sh; do
+    sed "/^source \/etc\/agent-app.env$/a AGENT_LOG_DIR=$scratch/log" \
+        "$AGENT_HOME/bin/$file" > "$scratch/$file"
+done
+sed -i "s|^archive_dir=.*|archive_dir=$scratch/archive|" "$scratch/retain-logs.sh"
+
+printf '[Wrong port with the original app process still running]\n'
+sed "/^source \/etc\/agent-app.env$/a AGENT_PORT=15035" "$scratch/monitor.sh" > "$scratch/wrong-port.sh"
+if bash "$scratch/wrong-port.sh"; then
+    exit 1
+else
+    status=$?
+    printf 'Monitor exit: %s\n' "$status"
+    [[ $status == 1 ]]
+fi
+[[ ! -e $scratch/log/monitor.log ]]
+printf '[OK] No healthy log line on port failure.\n'
+
+printf '\n[10 MiB rotation and ten-file cap in a temporary directory]\n'
+truncate -s 10485760 "$scratch/log/monitor.log"
+for index in {1..9}; do
+    printf 'rotation-probe-%s\n' "$index" > "$scratch/log/monitor.$index.log"
+done
+bash "$scratch/monitor.sh" >/dev/null
+files=("$scratch"/log/monitor*.log)
+[[ ${#files[@]} == 10 ]]
+[[ $(stat -c %s "$scratch/log/monitor.1.log") == 10485760 ]]
+grep -qxF rotation-probe-8 "$scratch/log/monitor.9.log"
+grep -q DISK_USED "$scratch/log/monitor.log"
+printf '[OK] %s log files, newest rotation %s bytes, active %s bytes.\n' \
+    "${#files[@]}" "$(stat -c %s "$scratch/log/monitor.1.log")" "$(stat -c %s "$scratch/log/monitor.log")"
+
+printf '\n[Strict disk threshold with a temporary df fixture]\n'
+for value in 80 81; do
+    printf '%s\n' "df() { printf '%s\\n' 'Filesystem Blocks Used Available Capacity Mounted' 'fixture 100 $value 0 $value% /'; }" > "$scratch/disk-fixture.sh"
+    cat "$scratch/monitor.sh" >> "$scratch/disk-fixture.sh"
+    result=$(bash "$scratch/disk-fixture.sh")
+    grep -F "DISK Used  : $value%" <<< "$result"
+    if (( value > 80 )); then
+        grep -Fx "[WARNING] DISK_USED threshold exceeded ($value% > 80%)" <<< "$result"
+    elif grep -q 'DISK_USED threshold exceeded' <<< "$result"; then
+        exit 1
+    fi
+done
+printf '[OK] At 80%% no disk warning, at 81%% the monitor warns and appends.\n'
+
+printf '\n[Report interval and parse accuracy in a temporary directory]\n'
+cat > "$scratch/log/monitor.log" <<'EOF'
+[2026-02-25 10:00:00] PID:77 CPU:10.0% MEM:2.0% DISK_USED:40%
+[2026-02-25 10:01:00] PID:77 CPU:30.0% MEM:4.0% DISK_USED:60%
+[2026-02-25 10:02:00] PID:77 CPU:70.0% MEM:8.0% DISK_USED:90%
+malformed record
+EOF
+report=$(bash "$scratch/report.sh" '2026-02-25 10:00:00' '2026-02-25 10:01:00')
+printf '%s\n' "$report"
+for expected in 'Average : 20.00%' 'Average : 3.00%' 'Average : 50.00%' 'Samples: 2'; do
+    grep -qxF "$expected" <<< "$report"
+done
+if bash "$scratch/report.sh" '2026-02-30 10:00:00' '2026-03-01 10:00:00'; then
+    exit 1
+else
+    [[ $? == 2 ]]
+fi
+
+printf '\n[7-day compression and 30-day deletion in a temporary directory]\n'
+printf 'recent log\n' > "$scratch/log/recent.log"
+touch -d '6 days ago' "$scratch/log/recent.log"
+printf 'old log\n' > "$scratch/log/historical.log"
+touch -d '7 days ago' "$scratch/log/historical.log"
+printf 'expired archive\n' | gzip > "$scratch/archive/expired.gz"
+touch -d '30 days ago' "$scratch/archive/expired.gz"
+bash "$scratch/retain-logs.sh"
+[[ ! -e $scratch/archive/expired.gz && -e $scratch/log/recent.log && ! -e $scratch/log/historical.log ]]
+archives=("$scratch"/archive/historical.log.*.gz)
+[[ ${#archives[@]} == 1 && $(gzip -cd -- "${archives[0]}") == 'old log' ]]
+printf '[OK] Recent file kept, gzip content verified, expired archive removed.\n'
+bash "$scratch/retain-logs.sh"
+chmod 0500 "$scratch/archive"
+if bash "$scratch/retain-logs.sh"; then
+    exit 1
+else
+    [[ $? == 1 ]]
+fi
+chmod 0700 "$scratch/archive"
+mv -- "$scratch/archive" "$scratch/archive-unavailable"
+if bash "$scratch/retain-logs.sh"; then
+    exit 1
+else
+    [[ $? == 1 ]]
+fi
+printf '[OK] No-target, permission-denied and missing-directory paths verified.\n'
+```
+
+</details>
+
+**실제 격리 시험 출력**
+
+```text
+[Wrong port with the original app process still running]
+Process agent-app-linux-x86 [OK] (candidate PIDs: 1054 1056)
+[FAIL] No TCP 15035 listener owned by the app.
+Monitor exit: 1
+[OK] No healthy log line on port failure.
+
+[10 MiB rotation and ten-file cap in a temporary directory]
+[OK] 10 log files, newest rotation 10485760 bytes, active 65 bytes.
+
+[Strict disk threshold with a temporary df fixture]
+DISK Used  : 80%
+DISK Used  : 81%
+[WARNING] DISK_USED threshold exceeded (81% > 80%)
+[OK] At 80% no disk warning, at 81% the monitor warns and appends.
+
+[Report interval and parse accuracy in a temporary directory]
+[WARNING] Skipped malformed records: 1
+Samples: 2
+[ERROR] Invalid timestamp: 2026-02-30 10:00:00
+
+[7-day compression and 30-day deletion in a temporary directory]
+[INFO] Compressed: 1, deleted: 1
+[OK] Recent file kept, gzip content verified, expired archive removed.
+[INFO] Compressed: 0, deleted: 0
+[OK] No-target, permission-denied and missing-directory paths verified.
+```
+
+포트 불일치의 `[FAIL]`과 잘못된 날짜의 `[ERROR]`는 기대한 시험 출력입니다. 회전은 활성 파일 포함 총 10개를 검증했습니다. 시간 보존은 7일 된 시험 로그 압축, 6일 된 시험 로그 유지, 30일 된 시험 아카이브 삭제를 확인했습니다. [12월 11일 전체 출력](docs/evidence/14-peer-demo-rehearsal.txt) · [12월 8일 경계값 출력](docs/evidence/10-bonus-and-failure-tests.txt)
 
 ## 관제·통계·보존의 동작 기준
 
