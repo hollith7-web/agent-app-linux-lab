@@ -12,6 +12,35 @@
 
 문항의 전체 맥락과 작업 이력은 [README](../README.md), 확인에 사용한 콘솔 출력은 [증적 목록](evidence/README.md)에 있습니다.
 
+## 계정 명령어 답변 한눈에 보기
+
+**계정**은 명령을 시작하는 사용자입니다. `lab-operator`는 SSH로 접속한 일반 계정이며, 네트워크 확인은 허용된 `agent-lab-network-evidence` 도구를 sudo로 실행합니다. `AGENT_HOME` 같은 변수를 사용하는 명령은 실습 VM에서 먼저 `source /etc/agent-app.env`를 실행합니다. `4-1`~`4-3`의 명령은 운영 응용 질문에 답할 때 제시하는 예시입니다. 상세 원리와 실제 증적은 아래 문항별 답변에 있습니다.
+
+| 문항 | 계정 | 보여 줄 명령어 | 말할 답변 |
+| --- | --- | --- | --- |
+| 1-1 SSH와 root 차단 | `lab-operator` / 로컬에서 root 접속 시험 | `sudo -n /usr/local/sbin/agent-lab-network-evidence` → `sshd -T`·`ss -tulnp` | “유효 설정에 20022와 `permitrootlogin no`가 있고, sshd가 실제 20022를 리슨합니다. root 접속 시도도 거부됐습니다.” |
+| 1-2 방화벽 | `lab-operator` | 검증 도구 내부의 `ufw status verbose` | “UFW는 active이고 기본 인바운드는 deny입니다. IPv4·IPv6에서 TCP 20022와 15034를 허용했습니다.” |
+| 1-3 계정과 그룹 | `agent-admin`, `agent-test`, `agent-dev` | `id agent-admin`, `id agent-dev`, `id agent-test`, `getfacl -p /home/agent-admin` | “admin과 dev는 common·core, test는 common입니다. QA의 업로드 파일을 dev가 수정했고 QA에서 키와 로그 접근이 거부됐습니다.” |
+| 1-4 앱 부팅 | `agent-admin` | `"$AGENT_HOME/bin/run-app.sh"`, `ss -H -ltnp 'sport = :15034'` | “부팅 5단계가 모두 OK, `Agent READY`가 출력됐고 앱 프로세스가 15034를 리슨했습니다.” |
+| 1-5 비정상 종료 | `agent-admin` | `"$AGENT_HOME/bin/monitor.sh"`, `printf '%s\n' "$?"`. 포트 실패는 임시 복사본으로 시험 | “앱 미기동과 앱 소유 리스너 불일치에서 종료 코드 1을 확인했습니다. 해당 실행은 정상 샘플을 남기지 않았습니다.” |
+| 1-6 누적 로그 | `agent-admin` | `tail -n 3 /var/log/agent-app/monitor.log` | “시각, 리스너 PID, CPU, MEM, DISK_USED를 지정 형식의 한 줄로 이어 썼습니다.” |
+| 1-7 자동 실행 | `agent-admin` | `crontab -l`, `systemctl is-active cron.service`, `wc -l /var/log/agent-app/monitor.log` | “매분 등록과 서비스 active를 확인했고, 수동 호출 없이 리허설에서 301줄이 302줄이 됐습니다.” |
+| 1-8 회전 | `agent-admin` | 임시 경로에 `truncate -s 10485760`으로 활성 로그를 준비하고 관제 후 `stat -c '%s %n'` | “10 MiB를 넘기기 전에 회전했고, 활성 1개와 회전 9개를 합해 총 10개를 확인했습니다.” |
+| 2-1 프로세스·포트 식별 | `agent-admin` | `ps -u "$EUID" -o pid=`, `ss -H -ltnp 'sport = :15034'` | “같은 실행 파일을 쓰는 PID와 실제 리스너 소유 PID를 대조해 다른 프로세스의 포트와 구분했습니다.” |
+| 2-2 지표 파싱과 로그 형식 | `agent-admin` | `head -n 1 /proc/stat`, `grep -E -e '^MemTotal:' -e '^MemAvailable:' /proc/meminfo`, `df -P -- /` | “CPU는 1초 차이, MEM은 가용량 기준, 디스크는 루트 파일시스템의 사용률입니다. 필드 이름과 시각 형식을 고정해서 파싱했습니다.” |
+| 2-3 소유자와 실행자 | `agent-admin`이 조회 | `stat -c '%a %U:%G %n' "$AGENT_HOME/bin/monitor.sh"`, `id` | “dev가 750 파일을 소유하고, core의 읽기·실행 권한으로 일반 계정 admin이 실행합니다.” |
+| 2-4 회전 구현 | `agent-admin` | `stat -c %s`로 크기를 확인하는 `monitor.sh` 소스와 회전 출력 | “기존 크기에 다음 행과 줄바꿈을 더해 초과를 판단합니다. 잠금 안에서 9번을 정리하고 역순으로 번호를 옮깁니다.” |
+| 3-1 SSH 위협 모델 | `lab-operator` | 네트워크 확인 도구의 `sshd -T` 결과 | “포트 변경으로 기본 포트를 향한 시도를 줄였습니다. 공개키, root 차단, 로그인 그룹, 위임 sudo가 각각 접근과 권한을 제어합니다.” |
+| 3-2 최소 권한 | `agent-admin` 조회 / `agent-test` 접근 확인 | `getfacl -p "$AGENT_HOME/api_keys" /var/log/agent-app` | “QA에는 업로드 권한을 주고, 키와 로그의 읽기·쓰기는 core의 운영 역할에 한정했습니다.” |
+| 3-3 경고와 실패 | `agent-admin` | `"$AGENT_HOME/bin/monitor.sh"`의 `[WARNING]`와 `[INFO] Log appended` | “앱이나 리스너를 확인하지 못하면 실패입니다. 앱이 실행되는 동안의 부하나 방화벽 경고는 기록을 이어가 장애 전후를 비교합니다.” |
+| 3-4 리다이렉션 | `agent-admin` | `printf '%s\n' "$record" >> "$log_file"` | “`>`는 기존 내용을 비우고, `>>`는 끝에 보탭니다. 그래서 이전 수치를 유지하려고 `>>`를 사용합니다.” |
+| 4-1 Nginx 전환 | 웹 서버의 운영 계정 예시 | `systemctl show nginx.service -p MainPID`, `ss -ltnp`, `curl --max-time 5 http://127.0.0.1/health` | “실제 마스터·워커, 배포 포트 및 HTTP 응답을 확인합니다. 로그 경로와 임계값은 서비스 트래픽과 운영 기준에 맞춥니다.” |
+| 4-2 리스너 장애 | 앱을 운영하는 계정 | `ss -ltnp`, 앱 부팅 로그와 `/etc/agent-app.env` 확인 | “소켓 존재, 주소·포트·소유 PID, 바인딩 오류 순으로 보고 로컬이 정상이라면 UFW와 포워딩을 살핍니다.” |
+| 4-3 로그 폭증 | 로그에 조회 권한이 있는 운영 계정 | `df -h /var/log/agent-app`, `df -i /var/log/agent-app`, `du -x -h -d 1 /var/log` | “단기에는 어느 마운트의 블록·inode가 부족한지 파악하고 증거를 보존합니다. 중기에는 급증 원인과 회전·보관·경보 정책을 개선합니다.” |
+| 5 보너스 | `agent-admin` | `"$AGENT_HOME/bin/report.sh"` 및 임시 경로의 보존 시험 | “실제 로그의 평균·극값·건수를 확인했고, 임시 로그로 7일 압축과 30일 아카이브 삭제 조건을 검증했습니다.” |
+
+직접 시연하기 어려우면 [수행 내역서의 계정·명령·출력](mission-report.md)과 [12월 11일 리허설 전체 로그](evidence/14-peer-demo-rehearsal.txt)를 사용하면 된다.
+
 ## 항목 1 구현과 검증
 
 ### 1-1. SSH 포트가 20022로 변경됐고 root 원격 접속이 차단됐나요?
